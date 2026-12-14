@@ -85,6 +85,10 @@ export function MapView(props: MapViewProps) {
   const boundaryLayersRef = useRef(new Map<number, L.GeoJSON>())
   const tooltipRef = useRef<L.Tooltip | null>(null)
   const indexRef = useRef<PointIndex | null>(null)
+  /** Point indices drawn after the last pan/zoom (for click hit-testing). */
+  const drawnRef = useRef<number[]>([])
+  /** Area under the last click, resolved in the map click handler below. */
+  const pendingAreaRef = useRef<FeatureClick | null>(null)
   const propsRef = useRef(props)
   propsRef.current = props
 
@@ -106,6 +110,26 @@ export function MapView(props: MapViewProps) {
     rendererRef.current = L.canvas({ padding: 0.3 })
     pointLayerRef.current = L.layerGroup().addTo(map)
     tooltipRef.current = L.tooltip({ direction: 'top', offset: [0, -6], opacity: 0.95 })
+    // One click handler decides what was clicked: a customer point near the cursor always
+    // wins over the area underneath it, independent of canvas drawing order.
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const area = pendingAreaRef.current
+      pendingAreaRef.current = null
+      const { points } = propsRef.current
+      let best = -1
+      let bestDist = 9 // px: marker radius + border + tolerance
+      if (points) {
+        for (const i of drawnRef.current) {
+          const d = map.latLngToContainerPoint([points.lat[i], points.lng[i]]).distanceTo(e.containerPoint)
+          if (d <= bestDist) {
+            bestDist = d
+            best = i
+          }
+        }
+      }
+      if (best >= 0) propsRef.current.onPointClick(best)
+      else if (area) propsRef.current.onFeatureClick(area)
+    })
     map.on('moveend', () => {
       savedView = { center: map.getCenter(), zoom: map.getZoom() }
       draw()
@@ -173,9 +197,9 @@ export function MapView(props: MapViewProps) {
         attribution: attributionHtml(`Boundaries (${b.name}): ${b.sourceNote.slice(0, 120)}`),
         onEachFeature: (feature, featureLayer) => {
           const name = areaName(feature, b.nameProperty, n++)
-          featureLayer.on('click', () =>
-            propsRef.current.onFeatureClick({ layerId: b.id, layerName: b.name, areaName: name, feature: feature as Feature<Polygon | MultiPolygon> })
-          )
+          featureLayer.on('click', () => {
+            pendingAreaRef.current = { layerId: b.id, layerName: b.name, areaName: name, feature: feature as Feature<Polygon | MultiPolygon> }
+          })
           featureLayer.on('mouseover', () => (featureLayer as L.Path).setStyle({ weight: (BOUNDARY_STYLE[b.kind].weight ?? 1) + 1.5, fillOpacity: 0.1 }))
           featureLayer.on('mouseout', () => (featureLayer as L.Path).setStyle(BOUNDARY_STYLE[b.kind]))
         }
@@ -220,6 +244,7 @@ export function MapView(props: MapViewProps) {
     const renderer = rendererRef.current
     if (!map || !group || !renderer) return
     group.clearLayers()
+    drawnRef.current = []
     const { points, indices, colors, selectedIndex } = propsRef.current
     if (!points) return
     const bounds = map.getBounds().pad(0.25)
@@ -234,7 +259,6 @@ export function MapView(props: MapViewProps) {
         fillColor: colors[i],
         fillOpacity: 0.95
       })
-      marker.on('click', () => propsRef.current.onPointClick(i))
       marker.on('mouseover', () => {
         const label = document.createElement('span')
         label.dir = 'auto'
@@ -243,6 +267,7 @@ export function MapView(props: MapViewProps) {
       })
       marker.on('mouseout', () => tooltipRef.current?.close())
       group.addLayer(marker)
+      drawnRef.current.push(i)
     }
 
     const index = indexRef.current
@@ -269,6 +294,7 @@ export function MapView(props: MapViewProps) {
     }
 
     if (selectedIndex !== null && selectedIndex < points.ids.length) {
+      drawnRef.current.push(selectedIndex)
       group.addLayer(
         L.circleMarker([points.lat[selectedIndex], points.lng[selectedIndex]], {
           renderer,

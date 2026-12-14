@@ -216,6 +216,11 @@ try {
   }
   check(selectedOk, 'clicking a customer point (drawn above the boundary) shows its details')
   await page.screenshot({ path: path.join(root, 'test-results', 'geo-explorer-selected.png') })
+  // A click inside the area but away from the point selects the area and counts customers in it.
+  await page.mouse.click(target.x + 60, target.y + 40)
+  await page.waitForSelector('[aria-label="Selected area"] >> text=Test area')
+  check(await page.isVisible('[aria-label="Selected area"] >> text=of the customers shown on the map are inside this area'),
+    'clicking inside a boundary shows the area and its customer count (Turf)')
 
   await page.click('button:has-text("Clear filters")')
   await page.waitForFunction(() => document.querySelector('[aria-label="Map summary"] .big-number')?.textContent === '251')
