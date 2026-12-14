@@ -51,8 +51,9 @@ npm install
 
 (If you already have the folder `D:\MTM\RTM-Intelligence`, just `cd` into it and run `npm install`.)
 
-`npm install` downloads the libraries. Electron itself (about 100 MB) is downloaded the first
-time you run `npm run dev` or `npm test`.
+`npm install` downloads the libraries. Electron itself (about 100 MB) is downloaded
+automatically, once, the first time you run `npm run dev`, `npm test` or `npm run build`
+(the environment check does this). To download it right away instead, run `npm run check-env`.
 
 No Visual Studio / C++ build tools are needed: the SQLite module ships ready-made Windows
 binaries. The project's `.npmrc` turns off package install scripts so npm never tries to
@@ -64,7 +65,8 @@ compile it (newer npm versions otherwise attempt this and fail without Visual St
 |---|---|
 | `gyp ERR! find VS` / `Could not find any Visual Studio installation` | Your copy is missing the `.npmrc` file. Get the latest code (see below), delete `node_modules`, run `npm install` again |
 | `EPERM: operation not permitted, rmdir ...node_modules...` | A program is holding files open. Close VS Code terminals, the app and any running `npm run dev`, then delete `node_modules` and retry |
-| `[RTM Intelligence] Environment check failed` | Follow the message it prints (Node version too old, or dependencies missing) |
+| `Error: Electron uninstall` | The Electron runtime was not downloaded yet. Run `npm run check-env` (or `npx install-electron`), then `npm run dev` |
+| `[RTM Intelligence] Environment check failed` | Follow the message it prints (Node version too old, dependencies missing, or Electron download failed) |
 
 To start clean in PowerShell:
 
