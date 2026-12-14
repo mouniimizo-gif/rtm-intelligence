@@ -235,6 +235,9 @@ export function MapView(props: MapViewProps) {
       minLng = Math.min(minLng, points.lng[i])
       maxLng = Math.max(maxLng, points.lng[i])
     }
+    // Re-read the container size first: the layout above the map (notices, filter bar) may have
+    // changed since the last resize notification, which is delayed while a window is not painted.
+    map.invalidateSize({ pan: false })
     map.fitBounds([[minLat, minLng], [maxLat, maxLng]], { padding: [40, 40], maxZoom: 16, animate: false })
   }, [props.fitRequest])
 
