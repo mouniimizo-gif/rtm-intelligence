@@ -1,7 +1,8 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import type Database from 'better-sqlite3'
-import { APP_NAME } from '@shared/constants'
+import { APP_NAME, BOUNDARY_LIMITS } from '@shared/constants'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
 import type { SaveFileResult } from '@shared/types'
 import { getDashboardSummary } from '../db/repositories/dashboard'
@@ -14,6 +15,9 @@ import {
   updateCustomer
 } from '../db/repositories/customers'
 import { getSettings, updateSettings } from '../db/repositories/settings'
+import { getMapPoints } from '../db/repositories/mapPoints'
+import { getBoundaryLayer, importBoundaryLayer, listBoundaryLayers, removeBoundaryLayer } from '../db/repositories/boundaries'
+import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
 import { CustomerExcelService } from '../services/excel/service'
 import { registerHandler, type SenderCheck } from './register'
@@ -43,9 +47,11 @@ async function askSavePath(event: IpcMainInvokeEvent, title: string, defaultName
   return res.filePath.toLowerCase().endsWith('.xlsx') ? res.filePath : `${res.filePath}.xlsx`
 }
 
-async function askOpenPath(event: IpcMainInvokeEvent, title: string): Promise<string | null> {
+const GEOJSON_FILTER = [{ name: 'GeoJSON', extensions: ['geojson', 'json'] }]
+
+async function askOpenPath(event: IpcMainInvokeEvent, title: string, filters = XLSX_FILTER): Promise<string | null> {
   const win = BrowserWindow.fromWebContents(event.sender)
-  const options = { title, defaultPath: app.getPath('documents'), filters: XLSX_FILTER, properties: ['openFile' as const] }
+  const options = { title, defaultPath: app.getPath('documents'), filters, properties: ['openFile' as const] }
   const res = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
   return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0]
 }
@@ -127,4 +133,33 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
   registerHandler(IPC_CHANNELS.settingsUpdate, (patch) => updateSettings(db, patch), isTrustedSender)
   registerHandler(IPC_CHANNELS.backupCreate, (req) => createBackup(db, ctx.backupDir, req.label), isTrustedSender)
   registerHandler(IPC_CHANNELS.backupList, () => listBackups(ctx.backupDir), isTrustedSender)
+
+  registerHandler(IPC_CHANNELS.mapPoints, (filter) => getMapPoints(db, filter), isTrustedSender)
+  registerHandler(IPC_CHANNELS.boundariesList, () => listBoundaryLayers(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.boundariesGet, (req) => getBoundaryLayer(db, req.id), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.boundariesImport,
+    async (req, event) => {
+      const filePath = await askOpenPath(event, 'Choose a boundary file (GeoJSON, WGS84)', GEOJSON_FILTER)
+      if (!filePath) return null
+      const { size } = await fs.stat(filePath)
+      if (size > BOUNDARY_LIMITS.maxFileBytes) {
+        const mb = Math.round(BOUNDARY_LIMITS.maxFileBytes / 1024 / 1024)
+        throw new UserFacingError('VALIDATION_ERROR', `The file is larger than ${mb} MB. Simplify the boundaries (e.g. QGIS "Simplify") and try again.`)
+      }
+      const text = await fs.readFile(filePath, 'utf8')
+      return importBoundaryLayer(db, { ...req, fileName: path.basename(filePath), text })
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.boundariesRemove,
+    (req) => {
+      getBoundaryLayer(db, req.id) // NOT_FOUND before taking a backup
+      createBackup(db, ctx.backupDir, 'pre-boundary-remove')
+      removeBoundaryLayer(db, req.id)
+      return null
+    },
+    isTrustedSender
+  )
 }

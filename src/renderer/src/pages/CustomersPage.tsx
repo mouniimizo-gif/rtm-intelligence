@@ -1,37 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowDown, ArrowUp, Download, Plus, Search, Settings2, CheckCircle2 } from 'lucide-react'
-import { CLASSIFICATIONS, CUSTOMER_STATUSES, type Classification, type CustomerStatus } from '@shared/constants'
-import type { Customer, CustomerFacets, CustomerFilter, CustomerListResult, CustomerSortField, CustomerType } from '@shared/types'
+import { AlertTriangle, ArrowDown, ArrowUp, Download, Map as MapIcon, Plus, Settings2, CheckCircle2 } from 'lucide-react'
+import type { Customer, CustomerFacets, CustomerListResult, CustomerSortField, CustomerType } from '@shared/types'
 import { CustomerFormDialog } from '../components/CustomerFormDialog'
 import { CustomerTypesDialog } from '../components/CustomerTypesDialog'
+import { CustomerFilterBar } from '../components/CustomerFilterBar'
+import { filtersActive as anyFilterActive, toCustomerFilter as toFilter, useCustomerFilters } from '../lib/customerFilters'
 import { useDebounced } from '../lib/useDebounced'
 import { formatNumber } from '../lib/format'
 import { STATUS_LABELS } from '../lib/labels'
 
 const PAGE_SIZES = [50, 100, 250] as const
-
-interface Filters {
-  search: string
-  typeId: string
-  classification: string
-  status: string
-  governorate: string
-  coordinates: 'any' | 'with' | 'without'
-}
-
-const EMPTY_FILTERS: Filters = { search: '', typeId: '', classification: '', status: '', governorate: '', coordinates: 'any' }
-
-function toFilter(f: Filters, search: string): CustomerFilter {
-  return {
-    search: search.trim() || undefined,
-    customerTypeIds: f.typeId ? [Number(f.typeId)] : undefined,
-    classifications: f.classification ? [f.classification as Classification | 'none'] : undefined,
-    statuses: f.status ? [f.status as CustomerStatus] : undefined,
-    governorate: f.governorate || undefined,
-    coordinates: f.coordinates
-  }
-}
 
 const COLUMNS: { key: CustomerSortField | null; label: string; className?: string }[] = [
   { key: 'customerCode', label: 'Code' },
@@ -47,7 +26,7 @@ const COLUMNS: { key: CustomerSortField | null; label: string; className?: strin
 ]
 
 export function CustomersPage() {
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [filters] = useCustomerFilters()
   const search = useDebounced(filters.search, 250)
   const [sort, setSort] = useState<{ by: CustomerSortField; dir: 'asc' | 'desc' }>({ by: 'customerCode', dir: 'asc' })
   const [page, setPage] = useState(0)
@@ -73,7 +52,7 @@ export function CustomersPage() {
   }, [loadMeta])
 
   // Any filter change goes back to the first page.
-  useEffect(() => setPage(0), [search, filters.typeId, filters.classification, filters.status, filters.governorate, filters.coordinates, pageSize])
+  useEffect(() => setPage(0), [search, filters.typeId, filters.classification, filters.status, filters.governorate, filters.district, filters.coordinates, pageSize])
 
   useEffect(() => {
     let cancelled = false
@@ -93,10 +72,9 @@ export function CustomersPage() {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, filters.typeId, filters.classification, filters.status, filters.governorate, filters.coordinates, sort, page, pageSize, reloadTick])
+  }, [search, filters.typeId, filters.classification, filters.status, filters.governorate, filters.district, filters.coordinates, sort, page, pageSize, reloadTick])
 
-  const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }))
-  const filtersActive = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS)
+  const filtersActive = anyFilterActive(filters)
   const total = result?.total ?? 0
   const pageCount = Math.max(1, Math.ceil(total / pageSize))
 
@@ -122,40 +100,12 @@ export function CustomersPage() {
 
   return (
     <div className="page customers-page">
-      <div className="toolbar">
-        <div className="search">
-          <Search size={15} aria-hidden="true" />
-          <input className="input" type="search" dir="auto" placeholder="Search code, name, address, area or phone (Arabic or English)"
-            aria-label="Search customers" value={filters.search} onChange={(e) => setFilter('search', e.target.value)} />
-        </div>
-        <select className="select" aria-label="Filter by type" value={filters.typeId} onChange={(e) => setFilter('typeId', e.target.value)}>
-          <option value="">All types</option>
-          {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.isActive ? '' : ' (inactive)'}</option>)}
-        </select>
-        <select className="select" aria-label="Filter by classification" value={filters.classification} onChange={(e) => setFilter('classification', e.target.value)}>
-          <option value="">All classes</option>
-          {CLASSIFICATIONS.map((c) => <option key={c} value={c}>Class {c}</option>)}
-          <option value="none">Not classified</option>
-        </select>
-        <select className="select" aria-label="Filter by status" value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
-          <option value="">All statuses</option>
-          {CUSTOMER_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
-        </select>
-        <select className="select" aria-label="Filter by governorate" value={filters.governorate} onChange={(e) => setFilter('governorate', e.target.value)}>
-          <option value="">All governorates</option>
-          {facets?.governorates.map((g) => <option key={g} value={g}>{g}</option>)}
-        </select>
-        <select className="select" aria-label="Filter by coordinates" value={filters.coordinates} onChange={(e) => setFilter('coordinates', e.target.value as Filters['coordinates'])}>
-          <option value="any">Any location</option>
-          <option value="with">With coordinates</option>
-          <option value="without">Missing coordinates</option>
-        </select>
-        {filtersActive && <button type="button" className="button-link" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>}
-        <span className="toolbar-spacer" />
+      <CustomerFilterBar types={types} facets={facets}>
+        <Link className="button" to="/geo-explorer"><MapIcon size={15} aria-hidden="true" /> Show on map</Link>
         <button type="button" className="button" onClick={() => setShowTypes(true)}><Settings2 size={15} aria-hidden="true" /> Customer types</button>
         <button type="button" className="button" onClick={() => void exportFiltered()} disabled={total === 0}><Download size={15} aria-hidden="true" /> Export to Excel</button>
         <button type="button" className="button button-primary" onClick={() => setEditing('new')} disabled={types.length === 0}><Plus size={15} aria-hidden="true" /> Add customer</button>
-      </div>
+      </CustomerFilterBar>
 
       {message && (
         <div className={`notice ${message.kind === 'success' ? 'notice-success' : 'notice-error'}`} role="status">

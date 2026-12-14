@@ -23,7 +23,12 @@ export const IPC_CHANNELS = {
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   backupCreate: 'backup:create',
-  backupList: 'backup:list'
+  backupList: 'backup:list',
+  mapPoints: 'map:points',
+  boundariesList: 'boundaries:list',
+  boundariesGet: 'boundaries:get',
+  boundariesImport: 'boundaries:import',
+  boundariesRemove: 'boundaries:remove'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

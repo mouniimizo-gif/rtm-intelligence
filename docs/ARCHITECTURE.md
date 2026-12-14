@@ -68,6 +68,14 @@ queries for 10,000+ markers) rather than GeoJSON points. Territory polygons are 
 | `trg_customers_updated_at` (replaced) | `updated_at` now changes only when customer data columns change |
 | `import_batches` | One row per Excel import: file, counts, duplicate mode and the pre-import backup file |
 
+### Schema v3 (Geographic Explorer)
+
+| Change | Purpose |
+|---|---|
+| `boundary_layers` | User-imported boundary layers: name, kind (governorate/district/other), **source/licence note** (required), file name, detected name property, feature count, bbox and the GeoJSON FeatureCollection (polygons only, WGS84) |
+
+Settings gain `basemapEnabled` (key/value row, default `true`; no migration needed).
+
 ### Migrations
 
 - Embedded in `src/main/db/migrations/index.ts`, applied in order at startup, one transaction each.
@@ -94,10 +102,38 @@ queries for 10,000+ markers) rather than GeoJSON points. Territory polygons are 
   (security fixes). `npm audit` still reports a moderate advisory in `glob` (via
   `archiver`); it concerns glob `ignore` patterns, which this app never uses.
 
+## Geographic Explorer
+
+- `map:points` returns the customers matching the shared customer filter (same `buildWhere`
+  as the list) in a **column layout** (`ids[]`, `lat[]`, `lng[]`, …) so 10,000+ points cross
+  IPC in one small message. Capped at 250,000 points (`truncated` flag). Also returns the
+  number of matching customers without coordinates and outside the Egypt bounding box.
+- The renderer draws points on **one Leaflet canvas** (no DOM element per outlet) and groups
+  them with **supercluster** (clusters up to zoom 15). Only what is in view is drawn after
+  each pan/zoom. Clusters are DOM markers (only tens are visible at once).
+- Boundary polygons are drawn on the same canvas, below the points, so clicking a point
+  always selects the customer. Clicking an area counts shown customers inside it with
+  **Turf** (`@turf/boolean-point-in-polygon`, bbox pre-check). Turf `bbox` is used in main
+  when importing a layer. No other Turf use yet.
+- Boundary import (`boundaries:import`): the UI collects name, kind and source/licence (plus a
+  confirmation); main shows the Open dialog, checks size (≤ 60 MB, ≤ 20,000 features), parses
+  and validates the GeoJSON (closed rings, numeric WGS84 ranges, rejects declared non-WGS84
+  CRS), keeps only Polygon/MultiPolygon features, warns if the layer does not overlap Egypt.
+- Attribution text from settings and boundary source notes is **escaped** before Leaflet
+  inserts it as HTML.
+- Filters are shared between Customers and the map through a small in-memory store
+  (`src/renderer/src/lib/customerFilters.ts`).
+- Colours: fixed categorical order (blue, orange, aqua, yellow, magenta, green, violet, red),
+  assigned by type order (never by count, so a filter does not repaint); 9th+ type, "not
+  classified" and "closed" use a light neutral grey. Classes A/B/C and status use the first
+  three slots, which stay distinguishable for colour-blind users.
+
 ## Maps, geocoding and routing (honesty rules)
 
-- The tile provider is a setting. The default public OpenStreetMap server has a fair-use
-  policy and is not for heavy production use; configure your own provider for regular use.
+- The tile provider is a setting (Geographic Explorer → Map background). The default public
+  OpenStreetMap server has a fair-use policy and is not for heavy production use; the map
+  shows a notice while it is used. The background can be switched off (fully offline).
+- No boundary dataset is bundled; users import one they are licensed to use.
 - No bulk geocoding against public servers. Coordinates come from your data (Excel import).
 - Route planning will use **straight-line** distances, labelled as such, until a routing
   service URL is configured in settings.

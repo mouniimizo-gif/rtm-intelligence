@@ -11,7 +11,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     attribution: DEFAULT_TILE_PROVIDER.attribution,
     maxZoom: DEFAULT_TILE_PROVIDER.maxZoom
   },
-  routingServiceUrl: null
+  routingServiceUrl: null,
+  basemapEnabled: true
 }
 
 type SettingKey = keyof AppSettings

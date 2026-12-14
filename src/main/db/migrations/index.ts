@@ -167,6 +167,29 @@ CREATE TABLE import_batches (
   backup_file      TEXT
 );
 `
+  },
+  {
+    version: 3,
+    name: 'boundary_layers',
+    sql: `
+-- Administrative or custom boundary layers (governorates, districts, ...) imported by the
+-- user from a GeoJSON file. The app ships no boundary data: the user supplies a dataset they
+-- are licensed to use and records its source / licence in source_note.
+CREATE TABLE boundary_layers (
+  id             INTEGER PRIMARY KEY,
+  name           TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  kind           TEXT NOT NULL CHECK (kind IN ('governorate', 'district', 'other')),
+  source_note    TEXT NOT NULL,
+  file_name      TEXT NOT NULL,
+  name_property  TEXT,
+  feature_count  INTEGER NOT NULL CHECK (feature_count > 0),
+  -- [minLng, minLat, maxLng, maxLat]
+  bbox_json      TEXT NOT NULL CHECK (json_valid(bbox_json)),
+  -- GeoJSON FeatureCollection of Polygon / MultiPolygon features (WGS84, [lng, lat]).
+  geojson        TEXT NOT NULL CHECK (json_valid(geojson)),
+  imported_at    TEXT NOT NULL DEFAULT ${NOW}
+);
+`
   }
 ]
 
