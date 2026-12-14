@@ -15,7 +15,8 @@ territories, beat planning, route planning and coverage analytics.
 | Dashboard (shows labelled **demo data** until customers exist) | ✅ Built |
 | Customers: list, search, filters, add/edit, customer types | ✅ Built |
 | Excel Import / Export: template, preview, validation, duplicates, error report, export | ✅ Built |
-| Geographic Explorer, Territory Management, Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
+| Geographic Explorer: map of customers, clusters, colour by type/class/status, shared filters, details, boundary import, tile settings | ✅ Built |
+| Territory Management, Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
 
 ---
 
@@ -151,6 +152,35 @@ that lost its leading 0 in Excel (restored).
 same columns as the template, plus territory, internal ID and dates. It can be edited and
 imported again.
 
+## Using the Geographic Explorer
+
+Sidebar → Master Data → **Geographic Explorer**.
+
+- Every customer **with coordinates** is shown. Nearby customers are grouped into numbered
+  circles (clusters); click one to zoom in. From zoom level 16 every outlet is its own dot.
+  Untick *Group nearby customers* to see every dot at all zoom levels.
+- **Filters are shared with the Customers screen**: a filter set on one screen is still
+  applied on the other (until you clear it or close the app).
+- **Colour by** customer type, classification or status. Untick a legend entry to hide that
+  group. Types use 8 fixed colours in type order; the 9th type onwards is grey.
+- **Click a dot** for the customer's details and *Edit customer*. If several customers share
+  exactly the same location, all of them are listed.
+- **On the map** card: how many are shown, how many matching customers have **no
+  coordinates** (with a link to list them) and how many lie **outside Egypt** (usually
+  swapped or mistyped latitude/longitude).
+- **Map background**: set the tile provider (https URL with `{z}/{x}/{y}`, attribution, max
+  zoom) or switch the background off. With the background off the map works fully offline
+  (dots and boundaries on a plain background). If tiles cannot load (no internet, firewall,
+  provider down) the app says so and keeps working.
+- **Boundaries → Import**: load governorate / district / other areas from a **GeoJSON** file
+  in WGS84 (EPSG:4326) degrees. **The app ships no boundary data**: use a dataset you are
+  licensed to use (company GIS team, or an open dataset whose licence allows internal use)
+  and enter its source; it is shown in the map attribution. Shapefiles must be converted
+  first (QGIS → right-click layer → Export → Save Features As → GeoJSON, CRS EPSG:4326).
+  Points and lines in the file are skipped; files over 60 MB or 20,000 areas are refused
+  (simplify them in QGIS). Click an area to see how many of the shown customers are inside it.
+  Removing a layer asks for confirmation and takes a `pre-boundary-remove` backup first.
+
 ## Where is my data?
 
 | What | Location |
@@ -163,13 +193,16 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - Uninstalling the app **does not** delete the database or backups.
 - Before any database upgrade, the app automatically saves a `pre-migration` backup.
 - Before every Excel import, the app automatically saves a `pre-import` backup.
+- Before a boundary layer is removed, the app saves a `pre-boundary-remove` backup.
 - Only one copy of the app can run at a time (protects the database).
 
 ## Important limitations (by design)
 
 - **Map tiles:** the default public OpenStreetMap tile server is for light use only
   ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). For regular
-  team use, configure your own or a commercial tile provider in Settings (coming in a later step).
+  team use, configure your own or a commercial tile provider in Geographic Explorer →
+  **Map background**. The app shows a notice while the public server is in use. Tiles you
+  have viewed may be cached by the app, but there is no offline map download.
 - **Geocoding:** no bulk address lookup against public servers. Coordinates come from your data.
 - **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
 - **Routing:** distances are straight-line until a routing service is configured.

@@ -43,3 +43,11 @@ export const DEFAULT_TILE_PROVIDER = {
 /** Egypt bounding box, used for coordinate sanity checks and default map view. */
 export const EGYPT_BOUNDS = { minLat: 22, maxLat: 31.8, minLng: 24.6, maxLng: 37 } as const
 export const DEFAULT_MAP_CENTER = { lat: 30.0444, lng: 31.2357, zoom: 11 } as const
+
+/** Most points the map loads at once (protects memory on very large databases). */
+export const MAP_POINT_LIMIT = 250_000
+
+/** Boundary (GeoJSON) import limits. */
+export const BOUNDARY_LIMITS = { maxFileBytes: 60 * 1024 * 1024, maxFeatures: 20_000, maxLayers: 30 } as const
+
+export const BOUNDARY_KINDS = ['governorate', 'district', 'other'] as const

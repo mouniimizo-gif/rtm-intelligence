@@ -39,9 +39,9 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Template download', 'Preview before import', 'Row-level validation and error report', 'Duplicate detection by customer code and location', 'Export filtered lists']
   },
   {
-    id: 'geo-explorer', label: 'Geographic Explorer', path: '/geo-explorer', icon: Map, group: 'Master Data', status: 'planned',
-    summary: 'See all outlets on the map.',
-    plannedFeatures: ['Leaflet map with configurable tile provider', 'Clustered outlet markers', 'Filters by type, class, status and territory', 'Missing or out-of-bounds coordinate report']
+    id: 'geo-explorer', label: 'Geographic Explorer', path: '/geo-explorer', icon: Map, group: 'Master Data', status: 'available',
+    summary: 'See your outlets on the map, filter and inspect them.',
+    plannedFeatures: ['Leaflet map with configurable tile provider', 'Clustered outlet markers', 'Filters shared with the customer list', 'Missing or out-of-bounds coordinate report', 'Imported governorate / district boundaries']
   },
   {
     id: 'territories', label: 'Territory Management', path: '/territories', icon: Hexagon, group: 'Territories', status: 'planned',
@@ -71,7 +71,7 @@ export const MODULES: AppModule[] = [
   {
     id: 'settings', label: 'Settings & Backup', path: '/settings', icon: Settings, group: 'System', status: 'planned',
     summary: 'Configure the app and protect your data.',
-    plannedFeatures: ['Map tile provider', 'Customer types', 'Create and restore backups', 'Database information']
+    plannedFeatures: ['Customer types', 'Create and restore backups', 'Database information', 'Map tile provider (available now in Geographic Explorer › Map background)']
   }
 ]
 

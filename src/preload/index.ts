@@ -42,6 +42,15 @@ const api: RtmApi = {
   backup: {
     create: (label) => invoke(IPC_CHANNELS.backupCreate, label ? { label } : {}),
     list: () => invoke(IPC_CHANNELS.backupList)
+  },
+  map: {
+    points: (filter) => invoke(IPC_CHANNELS.mapPoints, filter)
+  },
+  boundaries: {
+    list: () => invoke(IPC_CHANNELS.boundariesList),
+    get: (id) => invoke(IPC_CHANNELS.boundariesGet, { id }),
+    importFile: (req) => invoke(IPC_CHANNELS.boundariesImport, req),
+    remove: (id) => invoke(IPC_CHANNELS.boundariesRemove, { id })
   }
 }
 

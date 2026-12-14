@@ -51,7 +51,25 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       listBatches: vi.fn(async () => ({ ok: true as const, data: [] }))
     },
     settings: { get: vi.fn(), update: vi.fn() },
-    backup: { create: vi.fn(), list: vi.fn() }
+    backup: { create: vi.fn(), list: vi.fn() },
+    map: {
+      points: vi.fn(async () => ({
+        ok: true as const,
+        data: {
+          points: { ids: [], codes: [], names: [], lat: [], lng: [], typeIds: [], classifications: [], statuses: [] },
+          totalMatching: 0,
+          withoutCoordinates: 0,
+          outOfBounds: 0,
+          truncated: false
+        }
+      }))
+    },
+    boundaries: {
+      list: vi.fn(async () => ({ ok: true as const, data: [] })),
+      get: vi.fn(),
+      importFile: vi.fn(),
+      remove: vi.fn()
+    }
   }
   Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
   return api

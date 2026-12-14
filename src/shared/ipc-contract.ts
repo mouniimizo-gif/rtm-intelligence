@@ -15,6 +15,9 @@ import type {
   AppInfo,
   AppSettings,
   BackupInfo,
+  BoundaryImportResult,
+  BoundaryLayerData,
+  BoundaryLayerInfo,
   Customer,
   CustomerFacets,
   CustomerListResult,
@@ -23,10 +26,11 @@ import type {
   ImportBatch,
   ImportPreview,
   ImportResult,
+  MapPointsResult,
   SaveFileResult
 } from './types'
 import { CUSTOMER_SORT_FIELDS } from './types'
-import { CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
+import { BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
 import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 
 export { IPC_CHANNELS, type IpcChannel }
@@ -44,7 +48,8 @@ const tileProviderSchema = z.object({
 export const settingsUpdateSchema = z
   .object({
     tileProvider: tileProviderSchema,
-    routingServiceUrl: z.url({ protocol: /^https?$/ }).nullable()
+    routingServiceUrl: z.url({ protocol: /^https?$/ }).nullable(),
+    basemapEnabled: z.boolean()
   })
   .partial()
   .strict()
@@ -85,6 +90,21 @@ export const customerTypeUpdateSchema = z
   })
   .strict()
 
+/** The map always shows customers WITH coordinates, so the coordinates filter does not apply. */
+export const mapPointsQuerySchema = customerFilterSchema.omit({ coordinates: true }).strict()
+
+export const boundaryImportSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Layer name is required').max(80),
+    kind: z.enum(BOUNDARY_KINDS),
+    sourceNote: z
+      .string()
+      .trim()
+      .min(3, 'Enter where the data comes from and its licence')
+      .max(500)
+  })
+  .strict()
+
 const importToken = z.string().regex(/^[0-9a-f-]{36}$/, 'Invalid import token')
 
 /** Request validation, executed in the main process for every call. */
@@ -111,7 +131,12 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.backupCreate]: z
     .object({ label: z.string().trim().regex(/^[a-zA-Z0-9-]{0,30}$/, 'Letters, digits and dashes only').optional() })
     .strict(),
-  [IPC_CHANNELS.backupList]: z.undefined()
+  [IPC_CHANNELS.backupList]: z.undefined(),
+  [IPC_CHANNELS.mapPoints]: mapPointsQuerySchema,
+  [IPC_CHANNELS.boundariesList]: z.undefined(),
+  [IPC_CHANNELS.boundariesGet]: z.object({ id }).strict(),
+  [IPC_CHANNELS.boundariesImport]: boundaryImportSchema,
+  [IPC_CHANNELS.boundariesRemove]: z.object({ id }).strict()
 } satisfies Record<IpcChannel, z.ZodType>
 
 export interface IpcContract {
@@ -137,6 +162,13 @@ export interface IpcContract {
   [IPC_CHANNELS.settingsUpdate]: { request: z.infer<typeof settingsUpdateSchema>; response: AppSettings }
   [IPC_CHANNELS.backupCreate]: { request: { label?: string }; response: BackupInfo }
   [IPC_CHANNELS.backupList]: { request: undefined; response: BackupInfo[] }
+  [IPC_CHANNELS.mapPoints]: { request: z.input<typeof mapPointsQuerySchema>; response: MapPointsResult }
+  [IPC_CHANNELS.boundariesList]: { request: undefined; response: BoundaryLayerInfo[] }
+  [IPC_CHANNELS.boundariesGet]: { request: { id: number }; response: BoundaryLayerData }
+  /** Opens a file dialog for a GeoJSON file; null when the user cancels. */
+  [IPC_CHANNELS.boundariesImport]: { request: z.input<typeof boundaryImportSchema>; response: BoundaryImportResult | null }
+  /** Removes an imported boundary layer (the user confirms in the UI first). */
+  [IPC_CHANNELS.boundariesRemove]: { request: { id: number }; response: null }
 }
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
@@ -185,5 +217,15 @@ export interface RtmApi {
   backup: {
     create(label?: string): Promise<IpcResult<BackupInfo>>
     list(): Promise<IpcResult<BackupInfo[]>>
+  }
+  map: {
+    points(filter: Req<typeof IPC_CHANNELS.mapPoints>): Res<typeof IPC_CHANNELS.mapPoints>
+  }
+  boundaries: {
+    list(): Res<typeof IPC_CHANNELS.boundariesList>
+    get(id: number): Res<typeof IPC_CHANNELS.boundariesGet>
+    /** Shows an Open dialog, validates the GeoJSON file and stores it as a new layer. */
+    importFile(req: Req<typeof IPC_CHANNELS.boundariesImport>): Res<typeof IPC_CHANNELS.boundariesImport>
+    remove(id: number): Res<typeof IPC_CHANNELS.boundariesRemove>
   }
 }

@@ -1,3 +1,4 @@
+import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { Classification, CustomerStatus, PlanStatus } from './constants'
 
 export interface AppInfo {
@@ -56,6 +57,8 @@ export interface AppSettings {
   tileProvider: TileProviderSettings
   /** No routing service is configured by default; route planning uses straight-line distance until one is. */
   routingServiceUrl: string | null
+  /** When false the map shows no background tiles (works fully offline): points and boundaries only. */
+  basemapEnabled: boolean
 }
 
 export interface BackupInfo {
@@ -209,3 +212,61 @@ export interface ImportBatch {
   errorRows: number
   backupFileName: string | null
 }
+
+/**
+ * Customers with coordinates for the map, in a compact column layout (one array per field,
+ * same index = same customer) so 10,000+ points cross the IPC bridge quickly.
+ */
+export interface MapPoints {
+  ids: number[]
+  codes: string[]
+  names: string[]
+  lat: number[]
+  lng: number[]
+  typeIds: number[]
+  classifications: (Classification | null)[]
+  statuses: CustomerStatus[]
+}
+
+export interface MapPointsResult {
+  points: MapPoints
+  /** Customers matching the filter (with and without coordinates). */
+  totalMatching: number
+  /** Matching customers that have no coordinates (not on the map). */
+  withoutCoordinates: number
+  /** Points outside the Egypt bounding box (usually swapped or mistyped coordinates). */
+  outOfBounds: number
+  /** True when more points matched than the map limit; only the first MAP_POINT_LIMIT are returned. */
+  truncated: boolean
+}
+
+export type BoundaryKind = 'governorate' | 'district' | 'other'
+
+export interface BoundaryLayerInfo {
+  id: number
+  name: string
+  kind: BoundaryKind
+  /** Where the data comes from and its licence, as entered by the user. */
+  sourceNote: string
+  fileName: string
+  /** Feature property used as the area name, if one was found. */
+  nameProperty: string | null
+  featureCount: number
+  /** [minLng, minLat, maxLng, maxLat] */
+  bbox: [number, number, number, number]
+  importedAt: string
+}
+
+export interface BoundaryImportResult {
+  layer: BoundaryLayerInfo
+  /** Non-blocking findings, e.g. non-polygon features that were skipped. */
+  warnings: string[]
+}
+
+export interface BoundaryLayerData {
+  id: number
+  /** GeoJSON FeatureCollection of Polygon / MultiPolygon features. */
+  geojson: BoundaryFeatureCollection
+}
+
+export type BoundaryFeatureCollection = FeatureCollection<Polygon | MultiPolygon>
