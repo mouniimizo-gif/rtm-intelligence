@@ -9,4 +9,5 @@
 - No public bulk geocoding; no road travel times unless a routing service is configured.
 - Checks: `npm run typecheck`, `npm test` (runs Vitest under Electron's Node), `npm run build`, `npm run test:e2e`.
   In a Linux container as root: `RTM_E2E_NO_SANDBOX=1 xvfb-run -a npm run test:e2e`.
+- `.npmrc` sets ignore-scripts=true on purpose (npm 11 otherwise node-gyp-builds better-sqlite3). Do not add install-time scripts; put checks in scripts/check-env.mjs.
 - Windows installers cannot be built on Linux without wine; CI builds them on windows-latest.

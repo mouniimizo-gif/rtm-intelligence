@@ -11,15 +11,16 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "npm run typecheck && electron-vite build",
+    "dev": "node scripts/check-env.mjs && electron-vite dev",
+    "build": "node scripts/check-env.mjs && npm run typecheck && electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
-    "test:watch": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
+    "test": "node scripts/check-env.mjs && cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
+    "test:watch": "node scripts/check-env.mjs && cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
     "dist:win": "npm run build && electron-builder --win --x64",
-    "test:e2e": "node tests/e2e/smoke.mjs",
-    "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e"
+    "test:e2e": "node scripts/check-env.mjs && node tests/e2e/smoke.mjs",
+    "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e",
+    "check-env": "node scripts/check-env.mjs"
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",

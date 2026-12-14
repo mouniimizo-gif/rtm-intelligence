@@ -21,15 +21,15 @@ territories, beat planning, route planning and coverage analytics.
 
 You need two free programs.
 
-1. **Node.js 22 LTS** – download the *Windows Installer (.msi)* from <https://nodejs.org> and
-   install with the default options.
+1. **Node.js LTS** (22.12 or newer; 22, 24 and 26 are tested) – download the *Windows Installer (.msi)*
+   from <https://nodejs.org> and install with the default options.
 2. **Git** – download from <https://git-scm.com/download/win> and install with the defaults.
 3. **VS Code** (recommended) – <https://code.visualstudio.com>.
 
 Check they work. Open **PowerShell** (Start menu → type `PowerShell` → Enter) and run:
 
 ```powershell
-node -v    # should print v22.x.x (22.12 or newer)
+node -v    # should print v22.12 or newer
 npm -v
 git --version
 ```
@@ -51,8 +51,28 @@ npm install
 
 (If you already have the folder `D:\MTM\RTM-Intelligence`, just `cd` into it and run `npm install`.)
 
-`npm install` downloads Electron and the other libraries (a few hundred MB, takes a few minutes).
-No Visual Studio / C++ build tools are needed: the SQLite module ships ready-made Windows binaries.
+`npm install` downloads the libraries. Electron itself (about 100 MB) is downloaded the first
+time you run `npm run dev` or `npm test`.
+
+No Visual Studio / C++ build tools are needed: the SQLite module ships ready-made Windows
+binaries. The project's `.npmrc` turns off package install scripts so npm never tries to
+compile it (newer npm versions otherwise attempt this and fail without Visual Studio).
+
+### Troubleshooting `npm install`
+
+| Problem | Fix |
+|---|---|
+| `gyp ERR! find VS` / `Could not find any Visual Studio installation` | Your copy is missing the `.npmrc` file. Get the latest code (see below), delete `node_modules`, run `npm install` again |
+| `EPERM: operation not permitted, rmdir ...node_modules...` | A program is holding files open. Close VS Code terminals, the app and any running `npm run dev`, then delete `node_modules` and retry |
+| `[RTM Intelligence] Environment check failed` | Follow the message it prints (Node version too old, or dependencies missing) |
+
+To start clean in PowerShell:
+
+```powershell
+cd D:\MTM\RTM-Intelligence
+Remove-Item -Recurse -Force node_modules
+npm install
+```
 
 ## 3. Run the app in development mode
 
