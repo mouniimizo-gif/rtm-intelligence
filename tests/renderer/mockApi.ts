@@ -1,0 +1,41 @@
+import { vi } from 'vitest'
+import type { RtmApi } from '../../src/shared/ipc-contract'
+import type { DashboardSummary } from '../../src/shared/types'
+
+export const EMPTY_SUMMARY: DashboardSummary = {
+  totalCustomers: 0,
+  activeCustomers: 0,
+  customersWithCoordinates: 0,
+  customersByType: [],
+  customersByClassification: [
+    { classification: 'A', count: 0 },
+    { classification: 'B', count: 0 },
+    { classification: 'C', count: 0 }
+  ],
+  topGovernorates: [],
+  activePlan: null,
+  territoriesInActivePlan: 0,
+  assignedActiveCustomers: 0
+}
+
+export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY): void {
+  const api: RtmApi = {
+    app: {
+      getInfo: vi.fn(async () => ({
+        ok: true as const,
+        data: { name: 'RTM Intelligence', version: '0.1.0', electronVersion: 'test', platform: 'win32', databasePath: 'C:\\test\\rtm.db', backupDirectory: 'C:\\test\\backups', schemaVersion: 1, lastMigrationBackup: null }
+      }))
+    },
+    dashboard: {
+      getSummary: vi.fn(async () =>
+        summary instanceof Error
+          ? { ok: false as const, error: { code: 'INTERNAL_ERROR' as const, message: summary.message } }
+          : { ok: true as const, data: summary }
+      )
+    },
+    customerTypes: { list: vi.fn() },
+    settings: { get: vi.fn(), update: vi.fn() },
+    backup: { create: vi.fn(), list: vi.fn() }
+  }
+  Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
+}

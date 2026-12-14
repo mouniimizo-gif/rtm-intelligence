@@ -1,0 +1,34 @@
+# Windows installer configuration (electron-builder).
+# Build on Windows with:  npm run dist:win   -> release/<version>/
+appId: com.internal.rtm-intelligence
+productName: RTM Intelligence
+copyright: Internal use only
+directories:
+  output: release/${version}
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+asarUnpack:
+  # Native SQLite module must live outside the asar archive to load.
+  - node_modules/better-sqlite3/**
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: resources/icon.ico
+  artifactName: RTM-Intelligence-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: RTM Intelligence
+  # Never delete the user's database or backups on uninstall.
+  deleteAppDataOnUninstall: false
+# better-sqlite3 v13 ships N-API prebuilt binaries for Windows that work in Electron as-is,
+# so no native rebuild (and no Visual Studio Build Tools) is needed.
+npmRebuild: false
+publish: null

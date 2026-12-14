@@ -1,0 +1,23 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AppShell } from './layout/AppShell'
+import { DashboardPage } from './pages/DashboardPage'
+import { PlannedModulePage } from './pages/PlannedModulePage'
+import { MODULES } from './lib/modules'
+
+/** HashRouter is used because the packaged app loads from a local file, not a web server. */
+export function App() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          {MODULES.filter((m) => m.status === 'planned').map((m) => (
+            <Route key={m.id} path={m.path} element={<PlannedModulePage module={m} />} />
+          ))}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}

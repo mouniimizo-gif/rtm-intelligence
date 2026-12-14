@@ -1,0 +1,138 @@
+import { DEFAULT_CUSTOMER_TYPES } from '@shared/constants'
+
+export interface Migration {
+  /** Strictly increasing integer. Never change or reuse a version once released. */
+  version: number
+  name: string
+  sql: string
+}
+
+const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+
+const seedCustomerTypes = DEFAULT_CUSTOMER_TYPES.map(
+  (t, i) => `('${t.code}', '${t.name.replace(/'/g, "''")}', ${(i + 1) * 10})`
+).join(',\n    ')
+
+/**
+ * Ordered list of schema migrations. Migrations are embedded in code (not loose .sql
+ * files) so they are always bundled with the app and cannot go missing in an install.
+ *
+ * Rules:
+ *  - Never edit a migration that has shipped. Add a new one instead.
+ *  - Each migration runs inside a transaction; it either fully applies or not at all.
+ */
+export const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    name: 'initial_schema',
+    sql: `
+CREATE TABLE settings (
+  key         TEXT PRIMARY KEY,
+  value_json  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL DEFAULT ${NOW}
+);
+
+CREATE TABLE customer_types (
+  id          INTEGER PRIMARY KEY,
+  code        TEXT NOT NULL UNIQUE,
+  name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  sort_order  INTEGER NOT NULL DEFAULT 0,
+  is_active   INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+  created_at  TEXT NOT NULL DEFAULT ${NOW}
+);
+
+INSERT INTO customer_types (code, name, sort_order) VALUES
+    ${seedCustomerTypes};
+
+CREATE TABLE customers (
+  id               INTEGER PRIMARY KEY,
+  -- Stable internal identifier (UUID). Never changes, even if the customer code is edited.
+  uid              TEXT NOT NULL UNIQUE,
+  customer_code    TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name             TEXT NOT NULL,
+  customer_type_id INTEGER NOT NULL REFERENCES customer_types(id) ON DELETE RESTRICT,
+  classification   TEXT CHECK (classification IN ('A', 'B', 'C')),
+  potential_score  REAL CHECK (potential_score BETWEEN 0 AND 100),
+  status           TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'prospect', 'closed')),
+  address          TEXT,
+  latitude         REAL CHECK (latitude BETWEEN -90 AND 90),
+  longitude        REAL CHECK (longitude BETWEEN -180 AND 180),
+  governorate      TEXT,
+  district         TEXT,
+  phone            TEXT,
+  notes            TEXT,
+  created_at       TEXT NOT NULL DEFAULT ${NOW},
+  updated_at       TEXT NOT NULL DEFAULT ${NOW},
+  CHECK ((latitude IS NULL) = (longitude IS NULL))
+);
+
+CREATE INDEX idx_customers_lat_lng     ON customers (latitude, longitude);
+CREATE INDEX idx_customers_type        ON customers (customer_type_id);
+CREATE INDEX idx_customers_status      ON customers (status);
+CREATE INDEX idx_customers_governorate ON customers (governorate, district);
+
+-- A territory plan is a versioned set of territories. Only one plan can be active.
+CREATE TABLE territory_plans (
+  id              INTEGER PRIMARY KEY,
+  name            TEXT NOT NULL,
+  version         INTEGER NOT NULL CHECK (version >= 1),
+  status          TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
+  source          TEXT NOT NULL DEFAULT 'manual' CHECK (source IN ('manual', 'auto', 'mixed')),
+  based_on_plan_id INTEGER REFERENCES territory_plans(id) ON DELETE SET NULL,
+  notes           TEXT,
+  created_at      TEXT NOT NULL DEFAULT ${NOW},
+  activated_at    TEXT,
+  archived_at     TEXT,
+  UNIQUE (name, version)
+);
+
+CREATE UNIQUE INDEX uq_territory_plans_single_active ON territory_plans (status) WHERE status = 'active';
+
+CREATE TABLE territories (
+  id               INTEGER PRIMARY KEY,
+  plan_id          INTEGER NOT NULL REFERENCES territory_plans(id) ON DELETE CASCADE,
+  code             TEXT NOT NULL,
+  name             TEXT NOT NULL,
+  color            TEXT,
+  -- GeoJSON Polygon or MultiPolygon geometry (WGS84, [lng, lat] order). NULL until drawn.
+  boundary_geojson TEXT CHECK (boundary_geojson IS NULL OR json_valid(boundary_geojson)),
+  created_at       TEXT NOT NULL DEFAULT ${NOW},
+  updated_at       TEXT NOT NULL DEFAULT ${NOW},
+  UNIQUE (plan_id, code)
+);
+
+CREATE INDEX idx_territories_plan ON territories (plan_id);
+
+-- Assignment history: rows are closed (unassigned_at set), never overwritten or deleted.
+CREATE TABLE customer_territory_assignments (
+  id             INTEGER PRIMARY KEY,
+  customer_id    INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+  plan_id        INTEGER NOT NULL REFERENCES territory_plans(id) ON DELETE CASCADE,
+  territory_id   INTEGER NOT NULL REFERENCES territories(id) ON DELETE CASCADE,
+  method         TEXT NOT NULL CHECK (method IN ('manual', 'auto', 'import')),
+  reason         TEXT,
+  assigned_at    TEXT NOT NULL DEFAULT ${NOW},
+  unassigned_at  TEXT
+);
+
+CREATE UNIQUE INDEX uq_assignment_current ON customer_territory_assignments (customer_id, plan_id) WHERE unassigned_at IS NULL;
+CREATE INDEX idx_assignment_territory ON customer_territory_assignments (territory_id) WHERE unassigned_at IS NULL;
+
+-- Convenience view: each customer's current territory in the active plan (if any).
+CREATE VIEW v_customer_current_territory AS
+SELECT c.id AS customer_id, t.id AS territory_id, t.code AS territory_code, t.name AS territory_name, p.id AS plan_id
+FROM customers c
+JOIN customer_territory_assignments a ON a.customer_id = c.id AND a.unassigned_at IS NULL
+JOIN territory_plans p ON p.id = a.plan_id AND p.status = 'active'
+JOIN territories t ON t.id = a.territory_id;
+
+CREATE TRIGGER trg_customers_updated_at AFTER UPDATE ON customers
+FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+  UPDATE customers SET updated_at = ${NOW} WHERE id = NEW.id;
+END;
+`
+  }
+]
+
+export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version
