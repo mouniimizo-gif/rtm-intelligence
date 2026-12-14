@@ -132,6 +132,8 @@ try {
   await page.keyboard.press('Escape')
 
   // ---- Geographic Explorer ----
+  // Small window (like a 1366x768 laptop or a CI screen): the map must still be usable.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 720))
   // Unreachable tile server (.invalid never resolves): the map must degrade gracefully.
   const tilesOff = await page.evaluate(() => window.rtm.settings.update({
     tileProvider: { name: 'Unreachable test provider', url: 'https://tiles.invalid/{z}/{x}/{y}.png', attribution: 'Test tiles', maxZoom: 18 }
@@ -178,10 +180,28 @@ try {
   await page.fill('input[aria-label="Search customers"]', 'E2E-1')
   await page.waitForFunction(() => document.querySelector('[aria-label="Map summary"] .big-number')?.textContent === '1')
   await page.waitForTimeout(400)
+  // The map is fitted to the single match, so the point sits at the map's centre. A locator
+  // click (not raw mouse coordinates) scrolls it into view first, which matters on small
+  // CI screens where the window is clamped and the map extends below the viewport.
   const box = await page.locator('.map-canvas').boundingBox()
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-  await page.waitForSelector('[aria-label="Selected customer"] >> text=سوبر ماركت التجربة')
-  check(true, 'clicking a customer point (drawn above the boundary) shows its details')
+  await page.locator('.map-canvas').click({ position: { x: box.width / 2, y: box.height / 2 } })
+  const selectedOk = await page.waitForSelector('[aria-label="Selected customer"] >> text=سوبر ماركت التجربة', { timeout: 10000 }).then(() => true, () => false)
+  if (!selectedOk) {
+    // Diagnostics for CI: what is under the click point and how the window is laid out.
+    console.log('[diag]', JSON.stringify(await page.evaluate(() => {
+      const el = document.querySelector('.map-canvas')
+      const r = el.getBoundingClientRect()
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+      const canvas = el.querySelector('canvas')
+      return {
+        viewport: [innerWidth, innerHeight, devicePixelRatio], mapRect: [r.x, r.y, r.width, r.height],
+        hit: hit ? `${hit.tagName}.${hit.className}` : null, canvas: canvas ? [canvas.width, canvas.height, canvas.style.transform] : null,
+        scale: document.querySelector('.leaflet-control-scale')?.textContent, summary: document.querySelector('[aria-label="Map summary"]')?.textContent
+      }
+    })))
+    await page.screenshot({ path: path.join(root, 'test-results', 'geo-explorer-click-failed.png') })
+  }
+  check(selectedOk, 'clicking a customer point (drawn above the boundary) shows its details')
   await page.screenshot({ path: path.join(root, 'test-results', 'geo-explorer-selected.png') })
 
   await page.click('button:has-text("Clear filters")')
