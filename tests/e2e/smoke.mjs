@@ -209,7 +209,7 @@ try {
       return {
         viewport: [innerWidth, innerHeight, devicePixelRatio], mapRect: [r.x, r.y, r.width, r.height],
         hit: hit ? `${hit.tagName}.${hit.className}` : null, canvas: canvas ? [canvas.width, canvas.height, canvas.style.transform] : null,
-        scale: document.querySelector('.leaflet-control-scale')?.textContent, summary: document.querySelector('[aria-label="Map summary"]')?.textContent
+        scale: document.querySelector('.leaflet-control-scale')?.textContent, side: document.querySelector('.geo-side')?.innerText.slice(0, 400)
       }
     })))
     await page.screenshot({ path: path.join(root, 'test-results', 'geo-explorer-click-failed.png') })
