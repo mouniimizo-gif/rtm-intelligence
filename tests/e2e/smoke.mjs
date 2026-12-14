@@ -133,7 +133,7 @@ try {
 
   // ---- Geographic Explorer ----
   // Small window (like a 1366x768 laptop or a CI screen): the map must still be usable.
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 720))
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 690))
   // Unreachable tile server (.invalid never resolves): the map must degrade gracefully.
   const tilesOff = await page.evaluate(() => window.rtm.settings.update({
     tileProvider: { name: 'Unreachable test provider', url: 'https://tiles.invalid/{z}/{x}/{y}.png', attribution: 'Test tiles', maxZoom: 18 }

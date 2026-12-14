@@ -96,6 +96,11 @@ export function MapView(props: MapViewProps) {
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
+    // Leaflet focuses the map on mouse-down (for keyboard panning). Without preventScroll the
+    // page scrolls the map fully into view between mouse-down and mouse-up on small windows,
+    // so the click lands on a different spot than the one pressed.
+    const nativeFocus = el.focus.bind(el)
+    el.focus = (options?: FocusOptions) => nativeFocus({ ...options, preventScroll: true })
     const map = L.map(el, {
       zoomControl: true,
       attributionControl: true,
