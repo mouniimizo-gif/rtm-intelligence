@@ -296,6 +296,17 @@ export function MapView(props: MapViewProps) {
       }
     }
 
+    // For automated tests and support: where the map put a handful of points (container pixels).
+    const container = containerRef.current
+    if (container) {
+      container.dataset.points = drawnRef.current.length <= 5
+        ? JSON.stringify(drawnRef.current.map((i) => {
+          const p = map.latLngToContainerPoint([points.lat[i], points.lng[i]])
+          return { code: points.codes[i], x: Math.round(p.x), y: Math.round(p.y) }
+        }))
+        : ''
+    }
+
     if (selectedIndex !== null && selectedIndex < points.ids.length) {
       drawnRef.current.push(selectedIndex)
       group.addLayer(

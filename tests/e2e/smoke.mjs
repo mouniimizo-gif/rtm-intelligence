@@ -180,10 +180,18 @@ try {
   await page.fill('input[aria-label="Search customers"]', 'E2E-1')
   await page.waitForFunction(() => document.querySelector('[aria-label="Map summary"] .big-number')?.textContent === '1')
   await page.waitForTimeout(400)
-  // The map is zoomed to the single match, so the point is at the centre of the map. (Reading
-  // the canvas pixels is not reliable on CI: a hidden window may not repaint the canvas.)
-  const mapBox = await page.locator('.map-canvas').boundingBox()
-  const target = { x: mapBox.x + mapBox.width / 2, y: mapBox.y + mapBox.height / 2 }
+  // The map publishes where it drew a handful of points (container pixels) in data-points.
+  await page.waitForFunction(() => document.querySelector('.map-canvas')?.dataset.points?.includes('E2E-1'))
+  const layout = await page.evaluate(() => {
+    const el = document.querySelector('.map-canvas')
+    const r = el.getBoundingClientRect()
+    return { rect: [r.x, r.y, r.width, r.height], client: [el.clientWidth, el.clientHeight], points: JSON.parse(el.dataset.points),
+      pane: document.querySelector('.leaflet-map-pane')?.style.transform }
+  })
+  console.log('[diag] map layout', JSON.stringify(layout))
+  const p0 = layout.points.find((p) => p.code === 'E2E-1')
+  const target = { x: layout.rect[0] + p0.x, y: layout.rect[1] + p0.y }
+  check(Math.abs(p0.x - layout.client[0] / 2) <= 2 && Math.abs(p0.y - layout.client[1] / 2) <= 2, 'zooming to a single customer centres it on the map')
   await page.mouse.click(target.x, target.y)
   const selectedOk = await page.waitForSelector('[aria-label="Selected customer"] >> text=سوبر ماركت التجربة', { timeout: 10000 }).then(() => true, () => false)
   if (!selectedOk) {
@@ -195,7 +203,7 @@ try {
       const canvas = el.querySelector('canvas')
       return {
         viewport: [innerWidth, innerHeight, devicePixelRatio], mapRect: [r.x, r.y, r.width, r.height],
-        hit: hit ? `${hit.tagName}.${hit.className}` : null, canvas: canvas ? [canvas.width, canvas.height, canvas.style.transform] : null,
+        hit: hit ? `${hit.tagName}.${hit.className}` : null, pane: document.querySelector('.leaflet-map-pane')?.style.transform, canvas: canvas ? [canvas.width, canvas.height, canvas.style.transform] : null,
         scale: document.querySelector('.leaflet-control-scale')?.textContent, side: document.querySelector('.geo-side')?.innerText.slice(0, 400)
       }
     })))
