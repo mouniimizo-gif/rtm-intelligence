@@ -180,24 +180,11 @@ try {
   await page.fill('input[aria-label="Search customers"]', 'E2E-1')
   await page.waitForFunction(() => document.querySelector('[aria-label="Map summary"] .big-number')?.textContent === '1')
   await page.waitForTimeout(400)
-  // Find the drawn point on the map canvas by its colour (Kiosk = palette slot 1, #257de0)
-  // and click exactly there, so the test does not depend on window size or layout timing.
-  const target = await page.evaluate(() => {
-    const canvas = document.querySelector('.map-canvas canvas')
-    const r = canvas.getBoundingClientRect()
-    const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
-    let sx = 0, sy = 0, n = 0
-    for (let y = 0; y < canvas.height; y++) {
-      for (let x = 0; x < canvas.width; x++) {
-        const k = (y * canvas.width + x) * 4
-        if (Math.abs(data[k] - 0x25) < 12 && Math.abs(data[k + 1] - 0x7d) < 12 && Math.abs(data[k + 2] - 0xe0) < 12 && data[k + 3] > 200) { sx += x; sy += y; n++ }
-      }
-    }
-    if (n === 0) return null
-    return { x: r.left + (sx / n) * (r.width / canvas.width), y: r.top + (sy / n) * (r.height / canvas.height), pixels: n }
-  })
-  console.log('[diag] point found on canvas:', JSON.stringify(target))
-  if (target) await page.mouse.click(target.x, target.y)
+  // The map is zoomed to the single match, so the point is at the centre of the map. (Reading
+  // the canvas pixels is not reliable on CI: a hidden window may not repaint the canvas.)
+  const mapBox = await page.locator('.map-canvas').boundingBox()
+  const target = { x: mapBox.x + mapBox.width / 2, y: mapBox.y + mapBox.height / 2 }
+  await page.mouse.click(target.x, target.y)
   const selectedOk = await page.waitForSelector('[aria-label="Selected customer"] >> text=سوبر ماركت التجربة', { timeout: 10000 }).then(() => true, () => false)
   if (!selectedOk) {
     // Diagnostics for CI: what is under the click point and how the window is laid out.
