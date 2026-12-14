@@ -132,6 +132,41 @@ BEGIN
   UPDATE customers SET updated_at = ${NOW} WHERE id = NEW.id;
 END;
 `
+  },
+  {
+    version: 2,
+    name: 'customer_search_and_import_batches',
+    sql: `
+-- Normalised search key (lower-case, Arabic spelling variants folded). Filled by the app
+-- on every insert/update; rows from older versions are filled at start-up.
+ALTER TABLE customers ADD COLUMN search_text TEXT;
+
+CREATE INDEX idx_customers_name ON customers (name);
+
+-- updated_at now changes only when customer data changes (not when search_text is refreshed).
+DROP TRIGGER trg_customers_updated_at;
+CREATE TRIGGER trg_customers_updated_at
+AFTER UPDATE OF customer_code, name, customer_type_id, classification, potential_score, status, address,
+  latitude, longitude, governorate, district, phone, notes ON customers
+FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+  UPDATE customers SET updated_at = ${NOW} WHERE id = NEW.id;
+END;
+
+-- One row per Excel import, for traceability (what was loaded, when, and the backup taken).
+CREATE TABLE import_batches (
+  id               INTEGER PRIMARY KEY,
+  file_name        TEXT NOT NULL,
+  imported_at      TEXT NOT NULL DEFAULT ${NOW},
+  duplicate_mode   TEXT NOT NULL CHECK (duplicate_mode IN ('skip', 'update')),
+  total_rows       INTEGER NOT NULL,
+  inserted         INTEGER NOT NULL,
+  updated          INTEGER NOT NULL,
+  skipped_existing INTEGER NOT NULL,
+  error_rows       INTEGER NOT NULL,
+  backup_file      TEXT
+);
+`
   }
 ]
 

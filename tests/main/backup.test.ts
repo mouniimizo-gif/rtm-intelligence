@@ -75,9 +75,9 @@ describe('bootstrap', () => {
     first.db.prepare('DELETE FROM schema_migrations WHERE version = ?').run(LATEST_SCHEMA_VERSION)
     first.db.close()
 
-    // Re-running migration 1 on a DB that already has the tables fails, which proves
-    // the backup is taken BEFORE any change is attempted.
-    expect(() => bootstrapDatabase(dbPath, path.join(dir, 'backups'))).toThrow(/Migration 1/)
+    // Re-running the latest migration on a DB that already has its changes fails, which
+    // proves the backup is taken BEFORE any change is attempted.
+    expect(() => bootstrapDatabase(dbPath, path.join(dir, 'backups'))).toThrow(new RegExp(`Migration ${LATEST_SCHEMA_VERSION}`))
     const backups = listBackups(path.join(dir, 'backups'))
     expect(backups).toHaveLength(1)
     expect(backups[0].fileName).toContain('pre-migration')

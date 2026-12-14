@@ -13,7 +13,9 @@ territories, beat planning, route planning and coverage analytics.
 | App shell, sidebar navigation | ✅ Built |
 | Local database, migrations, backups (engine) | ✅ Built |
 | Dashboard (shows labelled **demo data** until customers exist) | ✅ Built |
-| Customers, Excel Import/Export, Geographic Explorer, Territory Management, Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
+| Customers: list, search, filters, add/edit, customer types | ✅ Built |
+| Excel Import / Export: template, preview, validation, duplicates, error report, export | ✅ Built |
+| Geographic Explorer, Territory Management, Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
 
 ---
 
@@ -93,9 +95,9 @@ Tip: in VS Code use **File → Open Folder → D:\MTM\RTM-Intelligence**, then
 | Command | What it checks |
 |---|---|
 | `npm run typecheck` | TypeScript types in main, preload and UI |
-| `npm test` | Unit tests: database schema, migrations, backups, settings, IPC security, UI components |
+| `npm test` | Unit tests: database schema, migrations and upgrade, backups, customers, Excel import/export (incl. a 10,000-row file), IPC security, UI components |
 | `npm run build` | Production build into `out/` |
-| `npm run test:e2e` | Starts the built app with a temporary empty database and checks the window, security settings, IPC and dashboard. Saves `test-results/dashboard.png` |
+| `npm run test:e2e` | Starts the built app with a temporary empty database and checks the window, security settings, IPC, dashboard, adding a customer, an Excel import (250 rows) and export. Saves screenshots to `test-results/` |
 | `npm run test:all` | All of the above in order |
 
 The tests never touch your real database.
@@ -106,13 +108,48 @@ The tests never touch your real database.
 npm run dist:win
 ```
 
-The installer is created at `release\0.1.0\RTM-Intelligence-Setup-0.1.0.exe`.
+The installer is created at `release\0.2.0\RTM-Intelligence-Setup-0.2.0.exe`.
 Double-click it to install. Windows SmartScreen may warn because the installer is not
 code-signed (normal for internal tools): click **More info → Run anyway**.
 
 **Alternative without building locally:** every push to `main` runs the GitHub Actions
 workflow (`.github/workflows/ci.yml`) on a Windows machine. Open the repository on GitHub →
 **Actions** → latest run → **Artifacts** → download `RTM-Intelligence-installer`.
+
+## Using Customers and Excel import
+
+**Customers** (sidebar → Master Data → Customers)
+- Search box finds code, name, address, governorate, district or phone. Arabic spelling
+  variants are matched (e.g. `مكتبه الامل` finds `مكتبة الأمل`), Arabic digits too.
+- Filter by type, class (A/B/C or not classified), status, governorate and whether
+  coordinates are present. Click a column header to sort. 50/100/250 rows per page.
+- Click a row to edit. **Add customer** opens an empty form. Paste `30.0444, 31.2357` from
+  Google Maps into Latitude and both fields are filled.
+- **Customer types**: rename, add, deactivate. Types are never deleted, so existing
+  customers keep their type; deactivated types can't be chosen for new customers or imports.
+- Customers are not deleted in this version. Set the status to *closed* instead.
+
+**Excel Import / Export** (sidebar → Master Data → Excel Import / Export)
+1. **Download template** – sheet *Customers* (required columns marked `*`, drop-down lists),
+   plus *Instructions* and *Lists*.
+2. **Choose Excel file** (.xlsx only, up to 50,000 rows). The file is checked and a preview
+   shows new rows, rows whose code already exists, errors and warnings. **Nothing is saved yet.**
+3. Choose what to do with existing codes: **Skip** (default, app data unchanged) or **Update**
+   (file values win, but empty cells never erase existing data).
+4. **Import**. A `pre-import` backup is made first; all valid rows are saved in one step
+   (all or nothing). Rows with errors are never imported.
+5. **Download error report** – its first sheet holds only the rejected rows plus an
+   *Import Errors* column. Fix them in that file and import it directly.
+
+Checks: required code/name/type, known and active type, A/B/C, score 0–100, known status,
+latitude/longitude both or neither and in range, same code twice in one file (all copies
+rejected). Warnings (still imported): location outside Egypt, latitude/longitude look
+swapped, same name and location as another outlet with a different code, phone number
+that lost its leading 0 in Excel (restored).
+
+**Export** writes the customers that match the current filters (or all) to .xlsx with the
+same columns as the template, plus territory, internal ID and dates. It can be edited and
+imported again.
 
 ## Where is my data?
 
@@ -125,6 +162,7 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 
 - Uninstalling the app **does not** delete the database or backups.
 - Before any database upgrade, the app automatically saves a `pre-migration` backup.
+- Before every Excel import, the app automatically saves a `pre-import` backup.
 - Only one copy of the app can run at a time (protects the database).
 
 ## Important limitations (by design)
@@ -133,6 +171,7 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
   ([tile usage policy](https://operations.osmfoundation.org/policies/tiles/)). For regular
   team use, configure your own or a commercial tile provider in Settings (coming in a later step).
 - **Geocoding:** no bulk address lookup against public servers. Coordinates come from your data.
+- **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
 - **Routing:** distances are straight-line until a routing service is configured.
   The app will not show road travel times without one.
 

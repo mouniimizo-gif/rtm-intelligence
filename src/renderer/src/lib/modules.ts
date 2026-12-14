@@ -29,12 +29,12 @@ export const MODULES: AppModule[] = [
     summary: 'Key coverage and distribution indicators.', plannedFeatures: []
   },
   {
-    id: 'customers', label: 'Customers', path: '/customers', icon: Store, group: 'Master Data', status: 'planned',
+    id: 'customers', label: 'Customers', path: '/customers', icon: Store, group: 'Master Data', status: 'available',
     summary: 'Create, search and maintain customer outlets.',
     plannedFeatures: ['Fast searchable table for 10,000+ outlets', 'Add / edit with validation', 'Arabic names and addresses', 'Configurable customer types', 'Classification A/B/C, potential score and status']
   },
   {
-    id: 'import-export', label: 'Excel Import / Export', path: '/import-export', icon: FileSpreadsheet, group: 'Master Data', status: 'planned',
+    id: 'import-export', label: 'Excel Import / Export', path: '/import-export', icon: FileSpreadsheet, group: 'Master Data', status: 'available',
     summary: 'Bulk load and extract customer data with Excel.',
     plannedFeatures: ['Template download', 'Preview before import', 'Row-level validation and error report', 'Duplicate detection by customer code and location', 'Export filtered lists']
   },

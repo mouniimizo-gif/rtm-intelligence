@@ -1,11 +1,21 @@
-import { app } from 'electron'
+import path from 'node:path'
+import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
 import type Database from 'better-sqlite3'
 import { APP_NAME } from '@shared/constants'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
+import type { SaveFileResult } from '@shared/types'
 import { getDashboardSummary } from '../db/repositories/dashboard'
-import { listCustomerTypes } from '../db/repositories/customerTypes'
+import { createCustomerType, listCustomerTypes, updateCustomerType } from '../db/repositories/customerTypes'
+import {
+  createCustomer,
+  getCustomer,
+  getCustomerFacets,
+  listCustomers,
+  updateCustomer
+} from '../db/repositories/customers'
 import { getSettings, updateSettings } from '../db/repositories/settings'
 import { createBackup, listBackups } from '../services/backup'
+import { CustomerExcelService } from '../services/excel/service'
 import { registerHandler, type SenderCheck } from './register'
 
 export interface HandlerContext {
@@ -17,8 +27,33 @@ export interface HandlerContext {
   isTrustedSender: SenderCheck
 }
 
+const XLSX_FILTER = [{ name: 'Excel workbook', extensions: ['xlsx'] }]
+
+function stamp(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`
+}
+
+/** Shows a Save dialog (attached to the calling window) and returns the chosen path, or null. */
+async function askSavePath(event: IpcMainInvokeEvent, title: string, defaultName: string): Promise<string | null> {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  const options = { title, defaultPath: path.join(app.getPath('documents'), defaultName), filters: XLSX_FILTER }
+  const res = win ? await dialog.showSaveDialog(win, options) : await dialog.showSaveDialog(options)
+  if (res.canceled || !res.filePath) return null
+  return res.filePath.toLowerCase().endsWith('.xlsx') ? res.filePath : `${res.filePath}.xlsx`
+}
+
+async function askOpenPath(event: IpcMainInvokeEvent, title: string): Promise<string | null> {
+  const win = BrowserWindow.fromWebContents(event.sender)
+  const options = { title, defaultPath: app.getPath('documents'), filters: XLSX_FILTER, properties: ['openFile' as const] }
+  const res = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0]
+}
+
 export function registerIpcHandlers(ctx: HandlerContext): void {
   const { db, isTrustedSender } = ctx
+  const excel = new CustomerExcelService(db, ctx.backupDir)
+  const cancelled: SaveFileResult = { cancelled: true }
 
   registerHandler(
     IPC_CHANNELS.appGetInfo,
@@ -35,7 +70,59 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
     isTrustedSender
   )
   registerHandler(IPC_CHANNELS.dashboardGetSummary, () => getDashboardSummary(db), isTrustedSender)
+
   registerHandler(IPC_CHANNELS.customerTypesList, () => listCustomerTypes(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customerTypesCreate, (req) => createCustomerType(db, req.name), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customerTypesUpdate, (req) => updateCustomerType(db, req), isTrustedSender)
+
+  registerHandler(IPC_CHANNELS.customersList, (query) => listCustomers(db, query), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customersGet, (req) => getCustomer(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customersCreate, (values) => createCustomer(db, values), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customersUpdate, (req) => updateCustomer(db, req.id, req.values), isTrustedSender)
+  registerHandler(IPC_CHANNELS.customersFacets, () => getCustomerFacets(db), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.customersExport,
+    async (filter, event) => {
+      const filePath = await askSavePath(event, 'Export customers to Excel', `RTM-Customers-${stamp()}.xlsx`)
+      if (!filePath) return cancelled
+      return { cancelled: false, filePath, rowCount: await excel.writeExport(filter, filePath) }
+    },
+    isTrustedSender
+  )
+
+  registerHandler(
+    IPC_CHANNELS.importSaveTemplate,
+    async (_req, event) => {
+      const filePath = await askSavePath(event, 'Save customer import template', 'RTM-Customer-Import-Template.xlsx')
+      if (!filePath) return cancelled
+      await excel.writeTemplate(filePath)
+      return { cancelled: false, filePath, rowCount: 0 }
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.importPreview,
+    async (_req, event) => {
+      const filePath = await askOpenPath(event, 'Choose the Excel file to import')
+      return filePath ? excel.previewFile(filePath) : null
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.importCommit, (req) => excel.commit(req.token, req.duplicateMode), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.importSaveErrorReport,
+    async (req, event) => {
+      const session = excel.sessions.get(req.token)
+      const base = session.fileName.replace(/\.xlsx$/i, '')
+      const filePath = await askSavePath(event, 'Save import error report', `${base}-errors.xlsx`)
+      if (!filePath) return cancelled
+      return { cancelled: false, filePath, rowCount: await excel.writeErrorReport(req.token, filePath) }
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.importDiscard, (req) => (excel.discard(req.token), null), isTrustedSender)
+  registerHandler(IPC_CHANNELS.importListBatches, () => excel.listBatches(), isTrustedSender)
+
   registerHandler(IPC_CHANNELS.settingsGet, () => getSettings(db), isTrustedSender)
   registerHandler(IPC_CHANNELS.settingsUpdate, (patch) => updateSettings(db, patch), isTrustedSender)
   registerHandler(IPC_CHANNELS.backupCreate, (req) => createBackup(db, ctx.backupDir, req.label), isTrustedSender)
