@@ -1,4 +1,5 @@
 import { Info, AlertTriangle } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useIpc } from '../lib/api'
 import { percent, selectDashboardData } from '../lib/demoData'
 import { formatNumber, formatPercent } from '../lib/format'
@@ -34,8 +35,8 @@ export function DashboardPage() {
           <Info size={18} aria-hidden="true" />
           <div>
             <strong>Demo data — for illustration only.</strong> Your local database has no customers yet, so this
-            dashboard shows invented sample figures. Real figures appear automatically once customers are added or
-            imported.
+            dashboard shows invented sample figures. Real figures appear automatically once customers are{' '}
+            <Link to="/customers">added</Link> or <Link to="/import-export">imported from Excel</Link>.
           </div>
         </div>
       )}

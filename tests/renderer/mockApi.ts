@@ -18,7 +18,7 @@ export const EMPTY_SUMMARY: DashboardSummary = {
   assignedActiveCustomers: 0
 }
 
-export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY): void {
+export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY): RtmApi {
   const api: RtmApi = {
     app: {
       getInfo: vi.fn(async () => ({
@@ -33,9 +33,26 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
           : { ok: true as const, data: summary }
       )
     },
-    customerTypes: { list: vi.fn() },
+    customerTypes: { list: vi.fn(async () => ({ ok: true as const, data: [] })), create: vi.fn(), update: vi.fn() },
+    customers: {
+      list: vi.fn(async () => ({ ok: true as const, data: { rows: [], total: 0, offset: 0, limit: 100 } })),
+      get: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(),
+      facets: vi.fn(async () => ({ ok: true as const, data: { governorates: [], districts: [] } })),
+      exportToExcel: vi.fn()
+    },
+    import: {
+      saveTemplate: vi.fn(),
+      preview: vi.fn(),
+      commit: vi.fn(),
+      saveErrorReport: vi.fn(),
+      discard: vi.fn(async () => ({ ok: true as const, data: null })),
+      listBatches: vi.fn(async () => ({ ok: true as const, data: [] }))
+    },
     settings: { get: vi.fn(), update: vi.fn() },
     backup: { create: vi.fn(), list: vi.fn() }
   }
   Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
+  return api
 }

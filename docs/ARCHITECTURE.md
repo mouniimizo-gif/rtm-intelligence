@@ -59,6 +59,15 @@ Coordinates are stored as indexed `REAL` latitude/longitude columns (fast boundi
 queries for 10,000+ markers) rather than GeoJSON points. Territory polygons are GeoJSON
 (`[lng, lat]`, WGS84), ready for Turf.js point-in-polygon.
 
+### Schema v2 (Customer Management)
+
+| Change | Purpose |
+|---|---|
+| `customers.search_text` | Normalised search key (lower-case, Latin digits, Arabic variants أإآ→ا, ة→ه, ى→ي folded). Written by the app on every insert/update; filled for older rows at start-up |
+| `idx_customers_name` | Sorting by name |
+| `trg_customers_updated_at` (replaced) | `updated_at` now changes only when customer data columns change |
+| `import_batches` | One row per Excel import: file, counts, duplicate mode and the pre-import backup file |
+
 ### Migrations
 
 - Embedded in `src/main/db/migrations/index.ts`, applied in order at startup, one transaction each.
@@ -66,6 +75,24 @@ queries for 10,000+ markers) rather than GeoJSON points. Territory polygons are 
 - A database created by a newer app version is refused, untouched.
 - The database must pass `PRAGMA quick_check` before any migration runs.
 - Shipped migrations are never edited; changes always come as a new migration.
+
+## Customers and Excel
+
+- Validation rules live once in `src/shared/customerSchema.ts` (zod) and are used by the
+  form (renderer), the IPC layer and the Excel importer, so they cannot drift apart.
+- Excel files are read and written **only in the main process** (ExcelJS). The UI asks main
+  to show the Open/Save dialog; file paths never come from the renderer.
+- Import is two-step: `import:preview` parses and validates (read-only), keeps the parsed
+  rows in memory under a random token (max 3, 1 hour), and returns counts, issues and a
+  sample. `import:commit` takes a `pre-import` backup, then writes all valid rows in ONE
+  transaction, re-checking existing codes inside it. Each preview can be committed once.
+- Errors meant for people are thrown as `UserFacingError` and passed to the UI; any other
+  error is logged and replaced by a generic message.
+- Files are written to a temporary name and renamed, so a failed export never leaves a
+  half-written file.
+- ExcelJS 4.4.0 is pinned with npm `overrides` for `uuid` 11.1.1 and `unzipper` 0.12.5
+  (security fixes). `npm audit` still reports a moderate advisory in `glob` (via
+  `archiver`); it concerns glob `ignore` patterns, which this app never uses.
 
 ## Maps, geocoding and routing (honesty rules)
 

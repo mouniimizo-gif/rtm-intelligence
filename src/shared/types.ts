@@ -1,4 +1,4 @@
-import type { Classification, PlanStatus } from './constants'
+import type { Classification, CustomerStatus, PlanStatus } from './constants'
 
 export interface AppInfo {
   name: string
@@ -63,4 +63,149 @@ export interface BackupInfo {
   fullPath: string
   sizeBytes: number
   createdAt: string
+}
+
+export interface Customer {
+  id: number
+  /** Stable internal identifier (UUID); never changes. */
+  uid: string
+  customerCode: string
+  name: string
+  customerTypeId: number
+  customerTypeName: string
+  classification: Classification | null
+  potentialScore: number | null
+  status: CustomerStatus
+  address: string | null
+  governorate: string | null
+  district: string | null
+  latitude: number | null
+  longitude: number | null
+  phone: string | null
+  notes: string | null
+  /** Territory in the active plan, if any (read-only here; managed in Territory Management). */
+  territoryName: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export const CUSTOMER_SORT_FIELDS = [
+  'customerCode',
+  'name',
+  'customerType',
+  'classification',
+  'potentialScore',
+  'status',
+  'governorate',
+  'district',
+  'updatedAt'
+] as const
+export type CustomerSortField = (typeof CUSTOMER_SORT_FIELDS)[number]
+
+export interface CustomerFilter {
+  /** Free text: matches code, name, address, governorate, district and phone (Arabic spelling variants folded). */
+  search?: string
+  customerTypeIds?: number[]
+  /** 'none' = not classified. */
+  classifications?: (Classification | 'none')[]
+  statuses?: CustomerStatus[]
+  governorate?: string
+  district?: string
+  coordinates?: 'any' | 'with' | 'without'
+}
+
+export interface CustomerListQuery extends CustomerFilter {
+  sortBy?: CustomerSortField
+  sortDir?: 'asc' | 'desc'
+  offset?: number
+  limit?: number
+}
+
+export interface CustomerListResult {
+  rows: Customer[]
+  /** Number of customers matching the filter (all pages). */
+  total: number
+  offset: number
+  limit: number
+}
+
+export interface CustomerFacets {
+  governorates: string[]
+  districts: { governorate: string | null; district: string }[]
+}
+
+/** Result of a call that shows a Save dialog. */
+export type SaveFileResult = { cancelled: true } | { cancelled: false; filePath: string; rowCount: number }
+
+export type ImportIssueSeverity = 'error' | 'warning'
+
+export interface ImportIssue {
+  /** Excel row number, as shown in Excel. */
+  row: number
+  column: string | null
+  severity: ImportIssueSeverity
+  message: string
+}
+
+export interface ImportPreviewRow {
+  row: number
+  customerCode: string
+  name: string
+  customerType: string
+  classification: string
+  governorate: string
+  district: string
+  latitude: number | null
+  longitude: number | null
+  /** 'new' = will be added; 'existing' = code already in the database; 'error' = will not be imported. */
+  action: 'new' | 'existing' | 'error'
+  hasWarning: boolean
+}
+
+export interface ImportPreview {
+  token: string
+  fileName: string
+  sheetName: string
+  /** Data rows found (blank rows are ignored). */
+  totalRows: number
+  /** Valid rows whose code is not in the database yet. */
+  newRows: number
+  /** Valid rows whose code already exists in the database. */
+  existingRows: number
+  errorRows: number
+  warningRows: number
+  /** Header cells that are not recognised (their data is ignored). */
+  ignoredColumns: string[]
+  /** Optional columns not present in the file. */
+  missingOptionalColumns: string[]
+  issues: ImportIssue[]
+  totalIssues: number
+  sample: ImportPreviewRow[]
+}
+
+export type DuplicateMode = 'skip' | 'update'
+
+export interface ImportResult {
+  batchId: number
+  inserted: number
+  updated: number
+  /** Existing codes left unchanged because "skip" was chosen. */
+  skippedExisting: number
+  /** Rows with errors, not imported. */
+  errorRows: number
+  /** Safety backup taken just before the import changed the database. */
+  backupFileName: string
+}
+
+export interface ImportBatch {
+  id: number
+  fileName: string
+  importedAt: string
+  duplicateMode: DuplicateMode
+  totalRows: number
+  inserted: number
+  updated: number
+  skippedExisting: number
+  errorRows: number
+  backupFileName: string | null
 }

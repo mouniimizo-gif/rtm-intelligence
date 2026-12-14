@@ -11,7 +11,23 @@
  */
 import { z } from 'zod'
 import { IPC_CHANNELS, type IpcChannel } from './ipc-channels'
-import type { AppInfo, AppSettings, BackupInfo, CustomerType, DashboardSummary } from './types'
+import type {
+  AppInfo,
+  AppSettings,
+  BackupInfo,
+  Customer,
+  CustomerFacets,
+  CustomerListResult,
+  CustomerType,
+  DashboardSummary,
+  ImportBatch,
+  ImportPreview,
+  ImportResult,
+  SaveFileResult
+} from './types'
+import { CUSTOMER_SORT_FIELDS } from './types'
+import { CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
+import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 
 export { IPC_CHANNELS, type IpcChannel }
 
@@ -33,11 +49,63 @@ export const settingsUpdateSchema = z
   .partial()
   .strict()
 
+const id = z.number().int().positive()
+
+export const customerFilterSchema = z
+  .object({
+    search: z.string().max(200).optional(),
+    customerTypeIds: z.array(id).max(100).optional(),
+    classifications: z.array(z.enum([...CLASSIFICATIONS, 'none'])).max(4).optional(),
+    statuses: z.array(z.enum(CUSTOMER_STATUSES)).max(4).optional(),
+    governorate: z.string().max(100).optional(),
+    district: z.string().max(100).optional(),
+    coordinates: z.enum(['any', 'with', 'without']).optional()
+  })
+  .strict()
+
+export const customerListQuerySchema = customerFilterSchema
+  .extend({
+    sortBy: z.enum(CUSTOMER_SORT_FIELDS).optional(),
+    sortDir: z.enum(['asc', 'desc']).optional(),
+    offset: z.number().int().min(0).max(10_000_000).optional(),
+    limit: z.number().int().min(1).max(500).optional()
+  })
+  .strict()
+
+export const customerTypeCreateSchema = z
+  .object({ name: z.string().trim().min(1, 'Name is required').max(60) })
+  .strict()
+
+export const customerTypeUpdateSchema = z
+  .object({
+    id,
+    name: z.string().trim().min(1, 'Name is required').max(60).optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.number().int().min(0).max(100_000).optional()
+  })
+  .strict()
+
+const importToken = z.string().regex(/^[0-9a-f-]{36}$/, 'Invalid import token')
+
 /** Request validation, executed in the main process for every call. */
 export const ipcRequestSchemas = {
   [IPC_CHANNELS.appGetInfo]: z.undefined(),
   [IPC_CHANNELS.dashboardGetSummary]: z.undefined(),
   [IPC_CHANNELS.customerTypesList]: z.undefined(),
+  [IPC_CHANNELS.customerTypesCreate]: customerTypeCreateSchema,
+  [IPC_CHANNELS.customerTypesUpdate]: customerTypeUpdateSchema,
+  [IPC_CHANNELS.customersList]: customerListQuerySchema,
+  [IPC_CHANNELS.customersGet]: z.object({ id }).strict(),
+  [IPC_CHANNELS.customersCreate]: customerInputSchema,
+  [IPC_CHANNELS.customersUpdate]: customerUpdateSchema,
+  [IPC_CHANNELS.customersFacets]: z.undefined(),
+  [IPC_CHANNELS.customersExport]: customerFilterSchema,
+  [IPC_CHANNELS.importSaveTemplate]: z.undefined(),
+  [IPC_CHANNELS.importPreview]: z.undefined(),
+  [IPC_CHANNELS.importCommit]: z.object({ token: importToken, duplicateMode: z.enum(['skip', 'update']) }).strict(),
+  [IPC_CHANNELS.importSaveErrorReport]: z.object({ token: importToken }).strict(),
+  [IPC_CHANNELS.importDiscard]: z.object({ token: importToken }).strict(),
+  [IPC_CHANNELS.importListBatches]: z.undefined(),
   [IPC_CHANNELS.settingsGet]: z.undefined(),
   [IPC_CHANNELS.settingsUpdate]: settingsUpdateSchema,
   [IPC_CHANNELS.backupCreate]: z
@@ -50,6 +118,21 @@ export interface IpcContract {
   [IPC_CHANNELS.appGetInfo]: { request: undefined; response: AppInfo }
   [IPC_CHANNELS.dashboardGetSummary]: { request: undefined; response: DashboardSummary }
   [IPC_CHANNELS.customerTypesList]: { request: undefined; response: CustomerType[] }
+  [IPC_CHANNELS.customerTypesCreate]: { request: z.input<typeof customerTypeCreateSchema>; response: CustomerType }
+  [IPC_CHANNELS.customerTypesUpdate]: { request: z.input<typeof customerTypeUpdateSchema>; response: CustomerType }
+  [IPC_CHANNELS.customersList]: { request: z.input<typeof customerListQuerySchema>; response: CustomerListResult }
+  [IPC_CHANNELS.customersGet]: { request: { id: number }; response: Customer }
+  [IPC_CHANNELS.customersCreate]: { request: z.input<typeof customerInputSchema>; response: Customer }
+  [IPC_CHANNELS.customersUpdate]: { request: z.input<typeof customerUpdateSchema>; response: Customer }
+  [IPC_CHANNELS.customersFacets]: { request: undefined; response: CustomerFacets }
+  [IPC_CHANNELS.customersExport]: { request: z.input<typeof customerFilterSchema>; response: SaveFileResult }
+  [IPC_CHANNELS.importSaveTemplate]: { request: undefined; response: SaveFileResult }
+  /** Opens a file dialog; null when the user cancels. */
+  [IPC_CHANNELS.importPreview]: { request: undefined; response: ImportPreview | null }
+  [IPC_CHANNELS.importCommit]: { request: { token: string; duplicateMode: DuplicateModeT }; response: ImportResult }
+  [IPC_CHANNELS.importSaveErrorReport]: { request: { token: string }; response: SaveFileResult }
+  [IPC_CHANNELS.importDiscard]: { request: { token: string }; response: null }
+  [IPC_CHANNELS.importListBatches]: { request: undefined; response: ImportBatch[] }
   [IPC_CHANNELS.settingsGet]: { request: undefined; response: AppSettings }
   [IPC_CHANNELS.settingsUpdate]: { request: z.infer<typeof settingsUpdateSchema>; response: AppSettings }
   [IPC_CHANNELS.backupCreate]: { request: { label?: string }; response: BackupInfo }
@@ -58,16 +141,43 @@ export interface IpcContract {
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
 export type IpcResponse<C extends IpcChannel> = IpcContract[C]['response']
+/** The request after zod validation and cleaning: what main-process handlers receive. */
+export type IpcParsedRequest<C extends IpcChannel> = z.output<(typeof ipcRequestSchemas)[C]>
 
 /** Every IPC call resolves to this envelope, so the UI never has to parse raw errors. */
 export type IpcResult<T> = { ok: true; data: T } | { ok: false; error: { code: IpcErrorCode; message: string } }
-export type IpcErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'FORBIDDEN' | 'INTERNAL_ERROR'
+export type IpcErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'CONFLICT' | 'FORBIDDEN' | 'INTERNAL_ERROR'
+type DuplicateModeT = 'skip' | 'update'
+type Req<C extends IpcChannel> = IpcRequest<C>
+type Res<C extends IpcChannel> = Promise<IpcResult<IpcResponse<C>>>
 
 /** The typed API that preload exposes to the UI as `window.rtm`. */
 export interface RtmApi {
   app: { getInfo(): Promise<IpcResult<AppInfo>> }
   dashboard: { getSummary(): Promise<IpcResult<DashboardSummary>> }
-  customerTypes: { list(): Promise<IpcResult<CustomerType[]>> }
+  customerTypes: {
+    list(): Promise<IpcResult<CustomerType[]>>
+    create(req: Req<typeof IPC_CHANNELS.customerTypesCreate>): Res<typeof IPC_CHANNELS.customerTypesCreate>
+    update(req: Req<typeof IPC_CHANNELS.customerTypesUpdate>): Res<typeof IPC_CHANNELS.customerTypesUpdate>
+  }
+  customers: {
+    list(query: Req<typeof IPC_CHANNELS.customersList>): Res<typeof IPC_CHANNELS.customersList>
+    get(id: number): Res<typeof IPC_CHANNELS.customersGet>
+    create(values: Req<typeof IPC_CHANNELS.customersCreate>): Res<typeof IPC_CHANNELS.customersCreate>
+    update(req: Req<typeof IPC_CHANNELS.customersUpdate>): Res<typeof IPC_CHANNELS.customersUpdate>
+    facets(): Res<typeof IPC_CHANNELS.customersFacets>
+    /** Shows a Save dialog and writes the customers matching the filter to an Excel file. */
+    exportToExcel(filter: Req<typeof IPC_CHANNELS.customersExport>): Res<typeof IPC_CHANNELS.customersExport>
+  }
+  import: {
+    saveTemplate(): Res<typeof IPC_CHANNELS.importSaveTemplate>
+    /** Shows an Open dialog, reads and validates the file. Nothing is written to the database. */
+    preview(): Res<typeof IPC_CHANNELS.importPreview>
+    commit(req: Req<typeof IPC_CHANNELS.importCommit>): Res<typeof IPC_CHANNELS.importCommit>
+    saveErrorReport(token: string): Res<typeof IPC_CHANNELS.importSaveErrorReport>
+    discard(token: string): Res<typeof IPC_CHANNELS.importDiscard>
+    listBatches(): Res<typeof IPC_CHANNELS.importListBatches>
+  }
   settings: {
     get(): Promise<IpcResult<AppSettings>>
     update(patch: IpcRequest<typeof IPC_CHANNELS.settingsUpdate>): Promise<IpcResult<AppSettings>>

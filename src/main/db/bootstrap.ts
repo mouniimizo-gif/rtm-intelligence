@@ -4,6 +4,7 @@ import type Database from 'better-sqlite3'
 import { openDatabase, checkIntegrity } from './connection'
 import { getPendingMigrations, runMigrations } from './migrate'
 import { createBackup } from '../services/backup'
+import { backfillSearchText } from './repositories/customers'
 
 export interface BootstrapResult {
   db: Database.Database
@@ -30,6 +31,7 @@ export function bootstrapDatabase(dbPath: string, backupDir: string): BootstrapR
       preMigrationBackup = createBackup(db, backupDir, `pre-migration-v${pending[pending.length - 1].version}`).fullPath
     }
     const result = runMigrations(db)
+    backfillSearchText(db)
     return { db, schemaVersion: result.toVersion, preMigrationBackup }
   } catch (err) {
     db.close()
