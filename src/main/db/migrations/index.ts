@@ -190,6 +190,74 @@ CREATE TABLE boundary_layers (
   imported_at    TEXT NOT NULL DEFAULT ${NOW}
 );
 `
+  },
+  {
+    version: 4,
+    name: 'territory_management',
+    sql: `
+-- Territory attributes: the salesman / Brand Ambassador responsible, free notes, and the
+-- territory it was copied from when a new plan version was made (lineage across versions).
+ALTER TABLE territories ADD COLUMN owner_name TEXT;
+ALTER TABLE territories ADD COLUMN notes TEXT;
+ALTER TABLE territories ADD COLUMN copied_from_id INTEGER REFERENCES territories(id) ON DELETE SET NULL;
+
+-- Why an assignment ended (boundary changed, plan archived, customer closed, ...).
+ALTER TABLE customer_territory_assignments ADD COLUMN end_reason TEXT;
+
+CREATE INDEX idx_assignment_customer  ON customer_territory_assignments (customer_id, assigned_at);
+CREATE INDEX idx_assignment_plan_open ON customer_territory_assignments (plan_id) WHERE unassigned_at IS NULL;
+
+CREATE TRIGGER trg_territories_updated_at
+AFTER UPDATE OF code, name, color, boundary_geojson, owner_name, notes ON territories
+FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
+BEGIN
+  UPDATE territories SET updated_at = ${NOW} WHERE id = NEW.id;
+END;
+
+-- Safety net below the application rules: history can never be rewritten or deleted.
+-- Only draft plans (work in progress) can be deleted.
+CREATE TRIGGER trg_plans_keep_history BEFORE DELETE ON territory_plans
+FOR EACH ROW WHEN OLD.status IN ('active', 'archived')
+BEGIN
+  SELECT RAISE(ABORT, 'Only draft territory plans can be deleted');
+END;
+
+CREATE TRIGGER trg_territories_keep_history BEFORE DELETE ON territories
+FOR EACH ROW WHEN (SELECT status FROM territory_plans WHERE id = OLD.plan_id) IN ('active', 'archived')
+BEGIN
+  SELECT RAISE(ABORT, 'Territories of an active or archived plan cannot be deleted');
+END;
+
+-- Active plan: the shape and code are fixed (make a new version to change them).
+-- Archived plan: nothing changes.
+CREATE TRIGGER trg_territories_lock_active BEFORE UPDATE ON territories
+FOR EACH ROW WHEN (SELECT status FROM territory_plans WHERE id = OLD.plan_id) = 'active'
+  AND (NEW.boundary_geojson IS NOT OLD.boundary_geojson OR NEW.code <> OLD.code OR NEW.plan_id <> OLD.plan_id)
+BEGIN
+  SELECT RAISE(ABORT, 'The shape and code of a territory in the active plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_territories_lock_archived BEFORE UPDATE ON territories
+FOR EACH ROW WHEN (SELECT status FROM territory_plans WHERE id = OLD.plan_id) = 'archived'
+BEGIN
+  SELECT RAISE(ABORT, 'Territories of an archived plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_assignments_keep_history BEFORE DELETE ON customer_territory_assignments
+FOR EACH ROW WHEN (SELECT status FROM territory_plans WHERE id = OLD.plan_id) IN ('active', 'archived')
+BEGIN
+  SELECT RAISE(ABORT, 'Assignment history cannot be deleted');
+END;
+
+-- An assignment row can only be closed (unassigned_at / end_reason set once).
+CREATE TRIGGER trg_assignments_close_only BEFORE UPDATE ON customer_territory_assignments
+FOR EACH ROW WHEN OLD.unassigned_at IS NOT NULL
+  OR NEW.customer_id <> OLD.customer_id OR NEW.plan_id <> OLD.plan_id OR NEW.territory_id <> OLD.territory_id
+  OR NEW.method <> OLD.method OR NEW.assigned_at <> OLD.assigned_at OR NEW.reason IS NOT OLD.reason
+BEGIN
+  SELECT RAISE(ABORT, 'Assignment history cannot be changed');
+END;
+`
   }
 ]
 

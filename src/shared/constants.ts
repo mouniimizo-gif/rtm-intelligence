@@ -51,3 +51,21 @@ export const MAP_POINT_LIMIT = 250_000
 export const BOUNDARY_LIMITS = { maxFileBytes: 60 * 1024 * 1024, maxFeatures: 20_000, maxLayers: 30 } as const
 
 export const BOUNDARY_KINDS = ['governorate', 'district', 'other'] as const
+
+/** Territory management limits. */
+export const TERRITORY_LIMITS = {
+  /** Most territories in one plan. */
+  maxPerPlan: 500,
+  /** Most coordinate pairs in one territory shape (protects the database and the map). */
+  maxPositions: 100_000,
+  /** Overlaps smaller than this (square metres) are treated as drawing noise and not reported. */
+  minOverlapM2: 100,
+  code: 30,
+  name: 100,
+  ownerName: 100,
+  notes: 1000,
+  planName: 80
+} as const
+
+/** Suggested territory colours, in the same order as the map's categorical palette. */
+export const TERRITORY_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const

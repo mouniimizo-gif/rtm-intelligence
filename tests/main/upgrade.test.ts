@@ -51,11 +51,46 @@ describe('upgrade from schema v2 (Customer Management release)', () => {
     v2.close()
 
     const boot = bootstrapDatabase(dbPath, backupDir)
-    expect(boot.schemaVersion).toBe(3)
-    expect(boot.preMigrationBackup).toContain('pre-migration-v3')
+    expect(boot.schemaVersion).toBe(LATEST_SCHEMA_VERSION)
+    expect(boot.preMigrationBackup).toContain(`pre-migration-v${LATEST_SCHEMA_VERSION}`)
     expect(boot.db.prepare(cols).all()).toEqual(before)
     expect(boot.db.prepare('SELECT COUNT(*) AS n FROM import_batches').get()).toEqual({ n: 1 })
     expect(boot.db.prepare('SELECT COUNT(*) AS n FROM boundary_layers').get()).toEqual({ n: 0 })
+    boot.db.close()
+  })
+})
+
+describe('upgrade from schema v3 (Geographic Explorer release)', () => {
+  it('adds territory management without touching customers, boundaries or existing plans', () => {
+    const dir = tempDir()
+    const dbPath = path.join(dir, 'rtm.db')
+    const backupDir = path.join(dir, 'backups')
+
+    const v3 = openDatabase(dbPath)
+    runMigrations(v3, MIGRATIONS.slice(0, 3))
+    const customerId = insertCustomer(v3, { code: 'V3-1', name: 'سوبر ماركت' })
+    v3.prepare(
+      `INSERT INTO boundary_layers (name, kind, source_note, file_name, feature_count, bbox_json, geojson)
+       VALUES ('Gov', 'governorate', 'test', 'g.geojson', 1, '[0,0,1,1]', '{"type":"FeatureCollection","features":[]}')`
+    ).run()
+    v3.prepare(`INSERT INTO territory_plans (id, name, version, status) VALUES (1, 'Old plan', 1, 'active')`).run()
+    v3.prepare(`INSERT INTO territories (id, plan_id, code, name) VALUES (1, 1, 'T1', 'Old territory')`).run()
+    v3.prepare(`INSERT INTO customer_territory_assignments (customer_id, plan_id, territory_id, method) VALUES (?, 1, 1, 'manual')`).run(customerId)
+    // search_text is filled at start-up for rows written without it (by design), so it is left out here.
+    const tables = ['customers', 'boundary_layers', 'territory_plans', 'customer_territory_assignments']
+    const read = (db: typeof v3, t: string) =>
+      (db.prepare(`SELECT * FROM ${t}`).all() as Record<string, unknown>[]).map(({ search_text: _s, ...rest }) => rest)
+    const before = tables.map((t) => read(v3, t))
+    v3.close()
+
+    const boot = bootstrapDatabase(dbPath, backupDir)
+    expect(boot.schemaVersion).toBe(LATEST_SCHEMA_VERSION)
+    expect(boot.preMigrationBackup).toContain(`pre-migration-v${LATEST_SCHEMA_VERSION}`)
+    const after = tables.map((t) => read(boot.db, t))
+    expect(after.slice(0, 3)).toEqual(before.slice(0, 3))
+    // Existing assignment rows are unchanged; only the new end_reason column (empty) was added.
+    expect(after[3].map(({ end_reason, ...rest }) => (expect(end_reason).toBeNull(), rest))).toEqual(before[3])
+    expect(boot.db.prepare('SELECT owner_name, notes, copied_from_id FROM territories').get()).toEqual({ owner_name: null, notes: null, copied_from_id: null })
     boot.db.close()
   })
 })

@@ -17,6 +17,24 @@ import {
 import { getSettings, updateSettings } from '../db/repositories/settings'
 import { getMapPoints } from '../db/repositories/mapPoints'
 import { getBoundaryLayer, importBoundaryLayer, listBoundaryLayers, removeBoundaryLayer } from '../db/repositories/boundaries'
+import {
+  activatePlan,
+  analyzePlan,
+  assertActivatable,
+  createPlan,
+  createPlanVersion,
+  createTerritory,
+  customerAssignmentHistory,
+  deleteDraftPlan,
+  deleteTerritory,
+  getPlan,
+  getPlanDetail,
+  listPlans,
+  pinCustomer,
+  updateAssignments,
+  updatePlan,
+  updateTerritory
+} from '../db/repositories/territories'
 import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
 import { CustomerExcelService } from '../services/excel/service'
@@ -162,4 +180,38 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
     },
     isTrustedSender
   )
+
+  // ---- territory management ----
+  registerHandler(IPC_CHANNELS.plansList, () => listPlans(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.plansGet, (req) => getPlanDetail(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.plansCreate, (req) => createPlan(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.plansCreateVersion, (req) => createPlanVersion(db, req.fromPlanId), isTrustedSender)
+  registerHandler(IPC_CHANNELS.plansUpdate, (req) => updatePlan(db, req), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.plansDeleteDraft,
+    (req) => {
+      const plan = getPlan(db, req.id)
+      if (plan.status !== 'draft') throw new UserFacingError('CONFLICT', 'Only draft plans can be deleted.')
+      const backup = createBackup(db, ctx.backupDir, 'pre-plan-delete')
+      deleteDraftPlan(db, req.id)
+      return { backupFileName: backup.fileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.plansActivate,
+    (req) => {
+      assertActivatable(db, req.id) // clear error before taking a backup
+      const backup = createBackup(db, ctx.backupDir, 'pre-plan-activation')
+      return { ...activatePlan(db, req.id), backupFileName: backup.fileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.plansAnalyze, (req) => analyzePlan(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.plansUpdateAssignments, (req) => updateAssignments(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.territoriesCreate, (req) => createTerritory(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.territoriesUpdate, (req) => updateTerritory(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.territoriesDelete, (req) => (deleteTerritory(db, req.id), null), isTrustedSender)
+  registerHandler(IPC_CHANNELS.assignmentsPin, (req) => (pinCustomer(db, req), null), isTrustedSender)
+  registerHandler(IPC_CHANNELS.assignmentsHistory, (req) => customerAssignmentHistory(db, req.customerId), isTrustedSender)
 }

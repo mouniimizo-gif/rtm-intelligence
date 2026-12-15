@@ -69,7 +69,20 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       get: vi.fn(),
       importFile: vi.fn(),
       remove: vi.fn()
-    }
+    },
+    plans: {
+      list: vi.fn(async () => ({ ok: true as const, data: [] })),
+      get: vi.fn(),
+      create: vi.fn(),
+      createVersion: vi.fn(),
+      update: vi.fn(),
+      deleteDraft: vi.fn(),
+      activate: vi.fn(),
+      analyze: vi.fn(),
+      updateAssignments: vi.fn()
+    },
+    territories: { create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+    assignments: { pin: vi.fn(), history: vi.fn(async () => ({ ok: true as const, data: [] })) }
   }
   Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
   return api
