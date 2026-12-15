@@ -51,6 +51,26 @@ const api: RtmApi = {
     get: (id) => invoke(IPC_CHANNELS.boundariesGet, { id }),
     importFile: (req) => invoke(IPC_CHANNELS.boundariesImport, req),
     remove: (id) => invoke(IPC_CHANNELS.boundariesRemove, { id })
+  },
+  plans: {
+    list: () => invoke(IPC_CHANNELS.plansList),
+    get: (id) => invoke(IPC_CHANNELS.plansGet, { id }),
+    create: (req) => invoke(IPC_CHANNELS.plansCreate, req),
+    createVersion: (fromPlanId) => invoke(IPC_CHANNELS.plansCreateVersion, { fromPlanId }),
+    update: (req) => invoke(IPC_CHANNELS.plansUpdate, req),
+    deleteDraft: (id) => invoke(IPC_CHANNELS.plansDeleteDraft, { id }),
+    activate: (id) => invoke(IPC_CHANNELS.plansActivate, { id }),
+    analyze: (id) => invoke(IPC_CHANNELS.plansAnalyze, { id }),
+    updateAssignments: (id) => invoke(IPC_CHANNELS.plansUpdateAssignments, { id })
+  },
+  territories: {
+    create: (req) => invoke(IPC_CHANNELS.territoriesCreate, req),
+    update: (req) => invoke(IPC_CHANNELS.territoriesUpdate, req),
+    remove: (id) => invoke(IPC_CHANNELS.territoriesDelete, { id })
+  },
+  assignments: {
+    pin: (req) => invoke(IPC_CHANNELS.assignmentsPin, req),
+    history: (customerId) => invoke(IPC_CHANNELS.assignmentsHistory, { customerId })
   }
 }
 

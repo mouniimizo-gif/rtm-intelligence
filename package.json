@@ -1,7 +1,7 @@
 {
   "name": "rtm-intelligence",
   "productName": "RTM Intelligence",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Internal Route to Market management desktop application",
   "main": "./out/main/index.js",
@@ -23,8 +23,12 @@
     "check-env": "node scripts/check-env.mjs"
   },
   "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "2.20.9",
+    "@turf/area": "7.5.1",
     "@turf/bbox": "7.5.1",
     "@turf/boolean-point-in-polygon": "7.5.1",
+    "@turf/helpers": "7.5.1",
+    "@turf/intersect": "7.5.1",
     "better-sqlite3": "13.2.0",
     "exceljs": "4.4.0",
     "leaflet": "1.9.4",

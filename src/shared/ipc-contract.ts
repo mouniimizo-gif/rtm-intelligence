@@ -14,6 +14,8 @@ import { IPC_CHANNELS, type IpcChannel } from './ipc-channels'
 import type {
   AppInfo,
   AppSettings,
+  AssignmentHistoryEntry,
+  AssignmentUpdateResult,
   BackupInfo,
   BoundaryImportResult,
   BoundaryLayerData,
@@ -27,11 +29,17 @@ import type {
   ImportPreview,
   ImportResult,
   MapPointsResult,
-  SaveFileResult
+  PlanActivationResult,
+  PlanAnalysis,
+  SaveFileResult,
+  Territory,
+  TerritoryPlanDetail,
+  TerritoryPlanSummary
 } from './types'
 import { CUSTOMER_SORT_FIELDS } from './types'
 import { BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
 import { customerInputSchema, customerUpdateSchema } from './customerSchema'
+import { planNameSchema, planNotesSchema, territoryAttributesSchema, territoryGeometrySchema } from './territorySchema'
 
 export { IPC_CHANNELS, type IpcChannel }
 
@@ -105,6 +113,22 @@ export const boundaryImportSchema = z
   })
   .strict()
 
+export const planCreateSchema = z.object({ name: planNameSchema, notes: planNotesSchema }).strict()
+export const planUpdateSchema = z.object({ id, name: planNameSchema.optional(), notes: planNotesSchema }).strict()
+export const territoryCreateSchema = territoryAttributesSchema.extend({ planId: id, geometry: territoryGeometrySchema }).strict()
+export const territoryUpdateSchema = z
+  .object({ id, values: territoryAttributesSchema.partial().strict().optional(), geometry: territoryGeometrySchema.optional() })
+  .strict()
+export const assignmentPinSchema = z
+  .object({
+    planId: id,
+    customerId: id,
+    /** null removes the pin: the boundaries decide again. */
+    territoryId: id.nullable(),
+    reason: z.string().trim().max(300).optional()
+  })
+  .strict()
+
 const importToken = z.string().regex(/^[0-9a-f-]{36}$/, 'Invalid import token')
 
 /** Request validation, executed in the main process for every call. */
@@ -136,7 +160,21 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.boundariesList]: z.undefined(),
   [IPC_CHANNELS.boundariesGet]: z.object({ id }).strict(),
   [IPC_CHANNELS.boundariesImport]: boundaryImportSchema,
-  [IPC_CHANNELS.boundariesRemove]: z.object({ id }).strict()
+  [IPC_CHANNELS.boundariesRemove]: z.object({ id }).strict(),
+  [IPC_CHANNELS.plansList]: z.undefined(),
+  [IPC_CHANNELS.plansGet]: z.object({ id }).strict(),
+  [IPC_CHANNELS.plansCreate]: planCreateSchema,
+  [IPC_CHANNELS.plansCreateVersion]: z.object({ fromPlanId: id }).strict(),
+  [IPC_CHANNELS.plansUpdate]: planUpdateSchema,
+  [IPC_CHANNELS.plansDeleteDraft]: z.object({ id }).strict(),
+  [IPC_CHANNELS.plansActivate]: z.object({ id }).strict(),
+  [IPC_CHANNELS.plansAnalyze]: z.object({ id }).strict(),
+  [IPC_CHANNELS.plansUpdateAssignments]: z.object({ id }).strict(),
+  [IPC_CHANNELS.territoriesCreate]: territoryCreateSchema,
+  [IPC_CHANNELS.territoriesUpdate]: territoryUpdateSchema,
+  [IPC_CHANNELS.territoriesDelete]: z.object({ id }).strict(),
+  [IPC_CHANNELS.assignmentsPin]: assignmentPinSchema,
+  [IPC_CHANNELS.assignmentsHistory]: z.object({ customerId: id }).strict()
 } satisfies Record<IpcChannel, z.ZodType>
 
 export interface IpcContract {
@@ -169,6 +207,26 @@ export interface IpcContract {
   [IPC_CHANNELS.boundariesImport]: { request: z.input<typeof boundaryImportSchema>; response: BoundaryImportResult | null }
   /** Removes an imported boundary layer (the user confirms in the UI first). */
   [IPC_CHANNELS.boundariesRemove]: { request: { id: number }; response: null }
+  [IPC_CHANNELS.plansList]: { request: undefined; response: TerritoryPlanSummary[] }
+  [IPC_CHANNELS.plansGet]: { request: { id: number }; response: TerritoryPlanDetail }
+  /** A new, empty draft plan (version 1). */
+  [IPC_CHANNELS.plansCreate]: { request: z.input<typeof planCreateSchema>; response: TerritoryPlanSummary }
+  /** A new draft version of a plan: a copy of its territories and manual pins. */
+  [IPC_CHANNELS.plansCreateVersion]: { request: { fromPlanId: number }; response: TerritoryPlanSummary }
+  [IPC_CHANNELS.plansUpdate]: { request: z.input<typeof planUpdateSchema>; response: TerritoryPlanSummary }
+  /** Deletes a DRAFT plan (the user confirms in the UI first; a backup is taken). */
+  [IPC_CHANNELS.plansDeleteDraft]: { request: { id: number }; response: { backupFileName: string } }
+  /** Makes a draft the active plan; the previous active plan is archived. A backup is taken first. */
+  [IPC_CHANNELS.plansActivate]: { request: { id: number }; response: PlanActivationResult }
+  [IPC_CHANNELS.plansAnalyze]: { request: { id: number }; response: PlanAnalysis }
+  /** Active plan: applies the boundaries to the stored assignments (old rows are closed, never deleted). */
+  [IPC_CHANNELS.plansUpdateAssignments]: { request: { id: number }; response: AssignmentUpdateResult }
+  [IPC_CHANNELS.territoriesCreate]: { request: z.input<typeof territoryCreateSchema>; response: Territory }
+  [IPC_CHANNELS.territoriesUpdate]: { request: z.input<typeof territoryUpdateSchema>; response: Territory }
+  /** Deletes a territory from a DRAFT plan. */
+  [IPC_CHANNELS.territoriesDelete]: { request: { id: number }; response: null }
+  [IPC_CHANNELS.assignmentsPin]: { request: z.input<typeof assignmentPinSchema>; response: null }
+  [IPC_CHANNELS.assignmentsHistory]: { request: { customerId: number }; response: AssignmentHistoryEntry[] }
 }
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
@@ -227,5 +285,25 @@ export interface RtmApi {
     /** Shows an Open dialog, validates the GeoJSON file and stores it as a new layer. */
     importFile(req: Req<typeof IPC_CHANNELS.boundariesImport>): Res<typeof IPC_CHANNELS.boundariesImport>
     remove(id: number): Res<typeof IPC_CHANNELS.boundariesRemove>
+  }
+  plans: {
+    list(): Res<typeof IPC_CHANNELS.plansList>
+    get(id: number): Res<typeof IPC_CHANNELS.plansGet>
+    create(req: Req<typeof IPC_CHANNELS.plansCreate>): Res<typeof IPC_CHANNELS.plansCreate>
+    createVersion(fromPlanId: number): Res<typeof IPC_CHANNELS.plansCreateVersion>
+    update(req: Req<typeof IPC_CHANNELS.plansUpdate>): Res<typeof IPC_CHANNELS.plansUpdate>
+    deleteDraft(id: number): Res<typeof IPC_CHANNELS.plansDeleteDraft>
+    activate(id: number): Res<typeof IPC_CHANNELS.plansActivate>
+    analyze(id: number): Res<typeof IPC_CHANNELS.plansAnalyze>
+    updateAssignments(id: number): Res<typeof IPC_CHANNELS.plansUpdateAssignments>
+  }
+  territories: {
+    create(req: Req<typeof IPC_CHANNELS.territoriesCreate>): Res<typeof IPC_CHANNELS.territoriesCreate>
+    update(req: Req<typeof IPC_CHANNELS.territoriesUpdate>): Res<typeof IPC_CHANNELS.territoriesUpdate>
+    remove(id: number): Res<typeof IPC_CHANNELS.territoriesDelete>
+  }
+  assignments: {
+    pin(req: Req<typeof IPC_CHANNELS.assignmentsPin>): Res<typeof IPC_CHANNELS.assignmentsPin>
+    history(customerId: number): Res<typeof IPC_CHANNELS.assignmentsHistory>
   }
 }

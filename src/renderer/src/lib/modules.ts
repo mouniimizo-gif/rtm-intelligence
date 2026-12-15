@@ -44,8 +44,8 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Leaflet map with configurable tile provider', 'Clustered outlet markers', 'Filters shared with the customer list', 'Missing or out-of-bounds coordinate report', 'Imported governorate / district boundaries']
   },
   {
-    id: 'territories', label: 'Territory Management', path: '/territories', icon: Hexagon, group: 'Territories', status: 'planned',
-    summary: 'Draw and version territory plans.',
+    id: 'territories', label: 'Territory Management', path: '/territories', icon: Hexagon, group: 'Territories', status: 'available',
+    summary: 'Draw territories, assign customers and version your plans.',
     plannedFeatures: ['Draw and edit territory polygons', 'Versioned plans (draft / active / archived)', 'Point-in-polygon assignment with Turf.js', 'Assignment history']
   },
   {

@@ -28,7 +28,21 @@ export const IPC_CHANNELS = {
   boundariesList: 'boundaries:list',
   boundariesGet: 'boundaries:get',
   boundariesImport: 'boundaries:import',
-  boundariesRemove: 'boundaries:remove'
+  boundariesRemove: 'boundaries:remove',
+  plansList: 'plans:list',
+  plansGet: 'plans:get',
+  plansCreate: 'plans:create',
+  plansCreateVersion: 'plans:create-version',
+  plansUpdate: 'plans:update',
+  plansDeleteDraft: 'plans:delete-draft',
+  plansActivate: 'plans:activate',
+  plansAnalyze: 'plans:analyze',
+  plansUpdateAssignments: 'plans:update-assignments',
+  territoriesCreate: 'territories:create',
+  territoriesUpdate: 'territories:update',
+  territoriesDelete: 'territories:delete',
+  assignmentsPin: 'assignments:pin',
+  assignmentsHistory: 'assignments:history'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

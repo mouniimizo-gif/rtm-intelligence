@@ -16,7 +16,8 @@ territories, beat planning, route planning and coverage analytics.
 | Customers: list, search, filters, add/edit, customer types | ✅ Built |
 | Excel Import / Export: template, preview, validation, duplicates, error report, export | ✅ Built |
 | Geographic Explorer: map of customers, clusters, colour by type/class/status, shared filters, details, boundary import, tile settings | ✅ Built |
-| Territory Management, Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
+| Territory Management: draw / edit territories, salesman, colours, versioned plans (draft / active / archived), point-in-polygon assignment, overlaps, manual pins, assignment history | ✅ Built |
+| Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
 
 ---
 
@@ -181,6 +182,53 @@ Sidebar → Master Data → **Geographic Explorer**.
   (simplify them in QGIS). Click an area to see how many of the shown customers are inside it.
   Removing a layer asks for confirmation and takes a `pre-boundary-remove` backup first.
 
+## Using Territory Management
+
+Sidebar → Territories → **Territory Management**.
+
+**Plans and versions.** A *plan* is a set of territories. Every plan has versions:
+
+| Status | What you can do |
+|---|---|
+| **Draft** | Everything: draw, reshape, re-code and delete territories. Nothing is live yet; customer counts are calculated from the current shapes. |
+| **Active** (only one) | Shapes and codes are locked. Names, salesman / owner, colours and notes can be edited. Customers are assigned and the assignments are stored. |
+| **Archived** | Read-only. Shows how customers were assigned when the plan was replaced. |
+
+1. **New plan** creates an empty draft (version 1). **New version** copies any plan
+   (territories and manual pins) into a new draft, e.g. v2.
+2. In a draft, **Draw territory**: click corners on the map, then click the first corner again
+   (or **Finish**). Corners snap to nearby territory and boundary edges, so neighbouring
+   territories can share borders without gaps. Self-crossing shapes are refused.
+   **From boundary areas**: choose *Reference boundaries* (an imported district or governorate
+   layer), click one or more areas, then **Create territory** – the territory gets their shape.
+3. Enter the **code** (e.g. T01), **name**, **salesman / owner**, **colour** and notes.
+   Select a territory to **Edit details**, **Edit shape** (drag corners, drag a middle point to
+   add one, right-click a corner to remove it) or **Delete** it (drafts only).
+4. **Activate plan**: confirms the numbers first, takes a `pre-plan-activation` backup, makes
+   the draft active and archives the previous active plan.
+
+**How customers are assigned (Turf.js point-in-polygon).** Customers with coordinates that are
+not *closed* are placed by their location:
+
+- inside exactly one territory → assigned to it;
+- inside **two or more** (overlapping shapes) → shown in black and **left unassigned** until you
+  fix the shapes or pin the customer; overlapping territory pairs are listed with their area;
+- inside none → grey, *not in any territory*;
+- **pinned** manually (click the customer → *Assign manually*) → stays in that territory even
+  when boundaries change, e.g. a key account served by another salesman. Pins carry over to new
+  versions. *Remove pin* lets the boundaries decide again.
+
+Customers **without coordinates** cannot be placed; their number is shown with a link.
+In the active plan, new, moved or closed customers are listed as *need updating*:
+**Update assignments** applies the boundaries to them.
+
+**History.** Assignments are never overwritten: a change ends the old record (with the date and
+reason, e.g. *Plan archived*, *Reassigned manually*, *Territory boundaries changed*) and adds a
+new one. Click a customer to see its assignment history across plan versions. Active and
+archived plans cannot be deleted; deleting a draft asks for confirmation and takes a
+`pre-plan-delete` backup first. The Customers list, the Excel export and the Dashboard show the
+territory from the active plan.
+
 ## Where is my data?
 
 | What | Location |
@@ -194,6 +242,8 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - Before any database upgrade, the app automatically saves a `pre-migration` backup.
 - Before every Excel import, the app automatically saves a `pre-import` backup.
 - Before a boundary layer is removed, the app saves a `pre-boundary-remove` backup.
+- Before a territory plan is activated or a draft plan is deleted, the app saves a
+  `pre-plan-activation` / `pre-plan-delete` backup.
 - Only one copy of the app can run at a time (protects the database).
 
 ## Important limitations (by design)
@@ -205,6 +255,8 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
   have viewed may be cached by the app, but there is no offline map download.
 - **Geocoding:** no bulk address lookup against public servers. Coordinates come from your data.
 - **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
+- **Territories:** assignment is by location only (point-in-polygon), not by road access or
+  workload. Balanced automatic territories come with the Auto Allocation module.
 - **Routing:** distances are straight-line until a routing service is configured.
   The app will not show road travel times without one.
 

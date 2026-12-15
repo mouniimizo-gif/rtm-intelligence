@@ -270,3 +270,128 @@ export interface BoundaryLayerData {
 }
 
 export type BoundaryFeatureCollection = FeatureCollection<Polygon | MultiPolygon>
+
+// ---------------------------------------------------------------- territories
+
+export type TerritoryGeometry = Polygon | MultiPolygon
+export type PlanSource = 'manual' | 'auto' | 'mixed'
+
+export interface TerritoryPlanSummary {
+  id: number
+  name: string
+  version: number
+  status: PlanStatus
+  /** manual = drawn by hand; auto = created by Auto Allocation; mixed = both. */
+  source: PlanSource
+  basedOnPlanId: number | null
+  notes: string | null
+  createdAt: string
+  activatedAt: string | null
+  archivedAt: string | null
+  territoryCount: number
+}
+
+export interface Territory {
+  id: number
+  planId: number
+  code: string
+  name: string
+  /** Salesman / Brand Ambassador responsible for the territory. */
+  ownerName: string | null
+  color: string
+  notes: string | null
+  geometry: TerritoryGeometry | null
+  /** The territory this one was copied from (previous version of the plan), if any. */
+  copiedFromId: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TerritoryPlanDetail {
+  plan: TerritoryPlanSummary
+  territories: Territory[]
+}
+
+/**
+ * How a customer is placed in a plan:
+ *  inside  = inside exactly one territory
+ *  manual  = pinned to a territory by a person (kept when boundaries change)
+ *  overlap = inside two or more territories (not assigned until resolved)
+ *  outside = inside no territory
+ *  pending = (active plan only) the boundaries place it in a territory, but the stored
+ *            assignment is different or missing; "Update assignments" applies it
+ */
+export type AssignmentState = 'inside' | 'manual' | 'overlap' | 'outside' | 'pending'
+
+export interface TerritoryStats {
+  territoryId: number
+  customers: number
+  activeCustomers: number
+  classA: number
+  classB: number
+  classC: number
+  /** Sum of potential scores (customers without a score count as 0). */
+  potentialSum: number
+}
+
+export interface TerritoryOverlap {
+  territoryAId: number
+  territoryBId: number
+  areaKm2: number
+}
+
+export interface PlanAnalysis {
+  planId: number
+  status: PlanStatus
+  /** Customers that can be placed (have coordinates and are not closed), column layout. */
+  assignment: {
+    customerIds: number[]
+    /** Territory each customer is (or for a draft: would be) assigned to. */
+    territoryIds: (number | null)[]
+    states: AssignmentState[]
+  }
+  territories: TerritoryStats[]
+  assigned: number
+  unassigned: number
+  inOverlap: number
+  manualPins: number
+  /** Not-closed customers without coordinates: they cannot be placed in a territory. */
+  withoutCoordinates: number
+  /** Active plan only: customers whose stored assignment differs from the boundaries. */
+  pendingChanges: number
+  overlaps: TerritoryOverlap[]
+}
+
+export interface AssignmentUpdateResult {
+  /** New assignment rows written. */
+  added: number
+  /** Assignment rows closed (kept as history). */
+  closed: number
+  unchanged: number
+  assigned: number
+  unassigned: number
+  inOverlap: number
+}
+
+export interface PlanActivationResult {
+  plan: TerritoryPlanSummary
+  previousPlanId: number | null
+  assignments: AssignmentUpdateResult
+  backupFileName: string
+}
+
+export interface AssignmentHistoryEntry {
+  id: number
+  planId: number
+  planName: string
+  planVersion: number
+  planStatus: PlanStatus
+  territoryId: number
+  territoryCode: string
+  territoryName: string
+  method: 'manual' | 'auto' | 'import'
+  reason: string | null
+  assignedAt: string
+  unassignedAt: string | null
+  endReason: string | null
+}

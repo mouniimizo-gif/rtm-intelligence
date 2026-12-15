@@ -76,6 +76,16 @@ queries for 10,000+ markers) rather than GeoJSON points. Territory polygons are 
 
 Settings gain `basemapEnabled` (key/value row, default `true`; no migration needed).
 
+### Schema v4 (Territory Management)
+
+| Change | Purpose |
+|---|---|
+| `territories.owner_name`, `notes`, `copied_from_id` | Salesman / owner, free notes, and lineage to the territory it was copied from in the previous version |
+| `customer_territory_assignments.end_reason` | Why an assignment ended (plan archived, reassigned manually, boundaries changed, customer closed…) |
+| `idx_assignment_customer`, `idx_assignment_plan_open` | History per customer; open rows per plan |
+| `trg_territories_updated_at` | `updated_at` on territory changes |
+| History triggers | Database-level safety net: active/archived plans, their territories and assignment rows cannot be deleted; active-plan shapes and codes cannot change; archived territories cannot change; a closed assignment row can never change and an open row can only be closed |
+
 ### Migrations
 
 - Embedded in `src/main/db/migrations/index.ts`, applied in order at startup, one transaction each.
@@ -127,6 +137,36 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   assigned by type order (never by count, so a filter does not repaint); 9th+ type, "not
   classified" and "closed" use a light neutral grey. Classes A/B/C and status use the first
   three slots, which stay distinguishable for colour-blind users.
+
+## Territory Management
+
+- **Plans** (`territory_plans`): `draft` → `active` → `archived`; at most one active (unique
+  partial index). *New version* copies a plan's territories (with `copied_from_id`) and its
+  open manual pins into a new draft, same name, version + 1.
+- **Assignment engine** (`src/main/services/territories/assign.ts`, pure functions): Turf
+  `boolean-point-in-polygon` with a bounding-box pre-check per territory. A manual pin always
+  wins; one containing territory = assigned; two or more = *overlap* (unassigned, reported);
+  none = *outside*. Territory–territory overlaps: Turf `intersect` + `area` on bbox-overlapping
+  pairs, ignoring < 100 m² (shared borders are not overlaps). Customers that are `closed` or have
+  no coordinates are not placed. 10,000 customers × 100 territories place in well under a second.
+- **Drafts are computed live** (`plans:analyze`); only manual pins are stored for drafts.
+  **Activation** (one transaction, after a `pre-plan-activation` backup): close the old active
+  plan's open rows (`end_reason = 'Plan archived'`, `unassigned_at = archived_at`), archive it,
+  activate the draft, write its assignments. **Active plan**: `plans:update-assignments` diffs the
+  stored open rows against the engine; unchanged rows stay, changed rows are closed and a new row
+  added. Nothing is deleted, so `customer_territory_assignments` is the full history.
+  An archived plan is shown from the rows closed at its archive time.
+- The renderer gets assignments in a column layout (`customerIds[]`, `territoryIds[]`,
+  `states[]`) and joins them with `map:points`. Customer points are drawn on one custom canvas
+  layer (no Leaflet object per outlet); territories are SVG polygons.
+- **Drawing / editing**: Leaflet-Geoman (free, MIT) — polygon drawing, vertex editing, snapping
+  to territory and boundary edges, self-intersection refused. Geoman is a classic script that
+  extends the global `L`, so `lib/leafletDraw.ts` puts Leaflet on `window.L` first.
+  Shapes are validated again in main (zod: Polygon/MultiPolygon, closed rings, WGS84 range,
+  ≤ 100,000 corners). "From boundary areas" combines picked areas into a MultiPolygon.
+- **Auto Allocation hook** (`src/main/services/territories/allocation.ts`): a
+  `TerritoryAllocator` interface and `saveSuggestionAsDraft()`, which stores a suggestion as a new
+  draft plan with `source = 'auto'`. Generated plans are reviewed and activated like any draft.
 
 ## Maps, geocoding and routing (honesty rules)
 

@@ -58,7 +58,7 @@ try {
 
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
-  await page.click('text=Territory Management')
+  await page.click('text=Beat Planning')
   await page.waitForSelector('text=This module is planned')
   check(true, 'sidebar navigation works')
   await page.click('text=Dashboard')
@@ -229,6 +229,106 @@ try {
   await page.waitForSelector('text=No customers match these filters.')
   check(await page.inputValue('select[aria-label="Filter by status"]') === 'prospect', 'filters are shared between the map and the customer list')
   await page.click('button:has-text("Clear filters")')
+
+  // ---- Territory Management ----
+  await page.click('nav >> text=Territory Management')
+  await page.click('button:has-text("Create the first plan")')
+  await page.locator('#np-name').fill('E2E plan')
+  await page.click('[role=dialog] button:has-text("Create draft")')
+  await page.waitForSelector('text=Draft: changes are not live')
+  await page.waitForSelector('.territory-map.leaflet-container')
+  check(true, 'new territory plan created as a draft')
+
+  // Territory from an imported boundary area: show the layer, pick the area, save.
+  await page.selectOption('#ref-layer', { label: 'E2E areas' })
+  await page.waitForSelector('.territory-map .leaflet-overlay-pane path')
+  await page.click('button:has-text("From boundary areas")')
+  await page.locator('.territory-map').scrollIntoViewIfNeeded()
+  const areaBox = await page.locator('.territory-map .leaflet-overlay-pane path').first().boundingBox()
+  // A spot inside the area, away from the line of imported customers (longitude 31.2).
+  await page.mouse.click(areaBox.x + areaBox.width * 0.85, areaBox.y + areaBox.height * 0.5)
+  await page.waitForSelector('text=(1 selected)')
+  await page.click('button:has-text("Create territory")')
+  await page.waitForSelector('text=The new shape contains 251 customers.')
+  check(true, 'territory built from a boundary area counts the customers inside it (Turf)')
+  await page.locator('#tf-name').fill('جنوب الجيزة')
+  await page.locator('#tf-owner').fill('Ahmed Ali')
+  await page.click('[role=dialog] button:has-text("Save territory")')
+  await page.waitForSelector('text=Added territory T01')
+  await page.waitForFunction(() => document.querySelector('[aria-label="Territories"] .legend-count')?.textContent === '251')
+  check(true, 'territory saved; 251 customers fall inside it')
+
+  // Draw a second territory with the mouse (Geoman), in the empty band above the first one.
+  await page.click('button[aria-label="Zoom to all territories"]')
+  await page.waitForTimeout(300)
+  await page.click('button:has-text("Draw territory")')
+  await page.locator('.territory-map').scrollIntoViewIfNeeded()
+  await page.waitForTimeout(200)
+  const mapBox = await page.locator('.territory-map').boundingBox()
+  const corner = (fx, fy) => page.mouse.click(mapBox.x + mapBox.width * fx, mapBox.y + mapBox.height * fy)
+  await corner(0.35, 0.04)
+  await corner(0.65, 0.04)
+  await corner(0.5, 0.12)
+  await page.click('button:has-text("Finish")')
+  const drawnOk = await page.waitForSelector('text=The new shape contains 0 customers.', { timeout: 10000 }).then(() => true, () => false)
+  if (!drawnOk) await page.screenshot({ path: path.join(root, 'test-results', 'territory-draw-failed.png') })
+  check(drawnOk, 'a territory drawn on the map with the mouse opens the territory form')
+  if (drawnOk) {
+    await page.locator('#tf-name').fill('North test')
+    await page.click('[role=dialog] button:has-text("Save territory")')
+    await page.waitForSelector('text=Added territory T02')
+  }
+  await page.screenshot({ path: path.join(root, 'test-results', 'territories-draft.png') })
+
+  // Overlaps are detected (checked through the API: a third, overlapping territory).
+  const planList = await page.evaluate(() => window.rtm.plans.list())
+  const planId = planList.ok ? planList.data[0].id : 0
+  const extra = await page.evaluate((id) => window.rtm.territories.create({ planId: id, code: 'TMP', name: 'Overlap', ownerName: null, color: '#ec4647', notes: null,
+    geometry: { type: 'Polygon', coordinates: [[[31.19, 29.99], [31.21, 29.99], [31.21, 30.03], [31.19, 30.03], [31.19, 29.99]]] } }), planId)
+  const overlapped = await page.evaluate((id) => window.rtm.plans.analyze(id), planId)
+  check(extra.ok && overlapped.ok && overlapped.data.overlaps.length === 1 && overlapped.data.inOverlap === 250,
+    'overlapping territories and the customers inside both are detected')
+  const removed = await page.evaluate((tid) => window.rtm.territories.remove(tid), extra.ok ? extra.data.id : 0)
+  check(removed.ok, 'a territory can be deleted from a draft')
+
+  // Activate the plan (confirmation, backup first).
+  await page.click('button:has-text("Activate plan")')
+  await page.click('[role=dialog] button:has-text("Activate plan")')
+  await page.waitForSelector('text=is now the active plan')
+  const backups3 = await page.evaluate(() => window.rtm.backup.list())
+  check(backups3.ok && backups3.data.some((b) => b.fileName.includes('pre-plan-activation')), 'backup taken before activating a plan')
+  const giza = await page.evaluate(() => window.rtm.customers.list({ search: 'E2E-1' }))
+  check(giza.ok && giza.data.rows[0]?.territoryName === 'جنوب الجيزة', 'customers show their territory from the active plan')
+
+  // Click a customer on the territory map, pin it to the other territory, see the history.
+  await page.waitForFunction(() => (JSON.parse(document.querySelector('.territory-map')?.dataset.points || '[]')).length > 0)
+  const tp = await page.evaluate(() => {
+    const el = document.querySelector('.territory-map')
+    const r = el.getBoundingClientRect()
+    const p = JSON.parse(el.dataset.points)[0]
+    return { x: r.x + p.x, y: r.y + p.y }
+  })
+  await page.mouse.click(tp.x, tp.y)
+  const custOk = await page.waitForSelector('[aria-label="Selected customer"] >> text=Assignment history', { timeout: 10000 }).then(() => true, () => false)
+  check(custOk, 'clicking a customer on the territory map shows its assignment')
+  if (custOk && drawnOk) {
+    await page.selectOption('#pin-target', { label: 'T02 – North test' })
+    await page.click('button:has-text("Pin to territory")')
+    await page.waitForSelector('text=Customer pinned to the territory.')
+    await page.waitForSelector('[aria-label="Selected customer"] >> text=Reassigned manually')
+    check(true, 'manual pin closes the old assignment and keeps it in the history')
+  }
+  await page.screenshot({ path: path.join(root, 'test-results', 'territories-active.png') })
+
+  // New version: a draft copy of the active plan.
+  await page.click('button:has-text("New version")')
+  await page.waitForSelector('text=Created draft version 2')
+  check((await page.locator('#plan-select option').allTextContents()).some((t) => t.includes('v1 (Active)')) && await page.isVisible('[aria-label="Territories"] >> text=T01'),
+    'new version is a draft copy; the active plan stays active')
+
+  await page.click('nav >> text=Dashboard')
+  await page.waitForSelector(`text=${drawnOk ? 2 : 1} territories`)
+  check(true, 'dashboard shows the active territory plan')
 
   // Remove the boundary layer (confirmation + backup first).
   await page.click('nav >> text=Geographic Explorer')

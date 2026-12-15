@@ -26,9 +26,9 @@ describe('App shell', () => {
 
   it('shows the planned-features page for an unbuilt module', async () => {
     installMockApi()
-    window.location.hash = '#/territories'
+    window.location.hash = '#/beat-planning'
     render(<App />)
     expect(await screen.findByText(/This module is planned/)).toBeInTheDocument()
-    expect(screen.getByText(/Point-in-polygon assignment/)).toBeInTheDocument()
+    expect(screen.getByText(/Visit frequency by classification/)).toBeInTheDocument()
   })
 })
