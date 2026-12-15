@@ -258,6 +258,78 @@ BEGIN
   SELECT RAISE(ABORT, 'Assignment history cannot be changed');
 END;
 `
+  },
+  {
+    version: 5,
+    name: 'route_planning',
+    sql: `
+-- Journey plans (route plans): one salesman's 4-week visit plan for one territory of the
+-- active territory plan. Versioned: draft -> active -> archived; at most one active per territory.
+CREATE TABLE route_plans (
+  id            INTEGER PRIMARY KEY,
+  territory_id  INTEGER NOT NULL REFERENCES territories(id) ON DELETE RESTRICT,
+  version       INTEGER NOT NULL CHECK (version >= 1),
+  status        TEXT NOT NULL CHECK (status IN ('draft', 'active', 'archived')),
+  based_on_id   INTEGER REFERENCES route_plans(id) ON DELETE SET NULL,
+  -- Working days, frequencies and visit minutes by class, limits, start point (validated by the app).
+  settings_json TEXT NOT NULL CHECK (json_valid(settings_json)),
+  notes         TEXT,
+  created_at    TEXT NOT NULL DEFAULT ${NOW},
+  generated_at  TEXT,
+  activated_at  TEXT,
+  archived_at   TEXT,
+  UNIQUE (territory_id, version)
+);
+CREATE UNIQUE INDEX uq_route_plans_active ON route_plans (territory_id) WHERE status = 'active';
+
+-- One row per visit in the 4-week cycle: week 1-4, weekday (0 = Sunday ... 6 = Saturday), order in the day.
+CREATE TABLE route_plan_visits (
+  id            INTEGER PRIMARY KEY,
+  route_plan_id INTEGER NOT NULL REFERENCES route_plans(id) ON DELETE CASCADE,
+  customer_id   INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+  week          INTEGER NOT NULL CHECK (week BETWEEN 1 AND 4),
+  weekday       INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  sequence      INTEGER NOT NULL CHECK (sequence >= 1),
+  -- 1 when a person moved the visit to this day.
+  manual        INTEGER NOT NULL DEFAULT 0 CHECK (manual IN (0, 1)),
+  UNIQUE (route_plan_id, customer_id, week, weekday)
+);
+CREATE INDEX idx_route_visits_day ON route_plan_visits (route_plan_id, week, weekday, sequence);
+CREATE INDEX idx_route_visits_customer ON route_plan_visits (customer_id);
+
+-- Safety net below the application rules: only drafts change; history is never deleted.
+CREATE TRIGGER trg_route_plans_keep_history BEFORE DELETE ON route_plans
+FOR EACH ROW WHEN OLD.status IN ('active', 'archived')
+BEGIN
+  SELECT RAISE(ABORT, 'Only draft journey plans can be deleted');
+END;
+
+CREATE TRIGGER trg_route_plans_lock BEFORE UPDATE ON route_plans
+FOR EACH ROW WHEN OLD.status = 'archived'
+  OR (OLD.status = 'active' AND (NEW.settings_json IS NOT OLD.settings_json OR NEW.territory_id <> OLD.territory_id
+      OR NEW.version <> OLD.version OR NEW.status = 'draft'))
+BEGIN
+  SELECT RAISE(ABORT, 'Active and archived journey plans cannot be changed');
+END;
+
+CREATE TRIGGER trg_route_visits_lock_insert BEFORE INSERT ON route_plan_visits
+FOR EACH ROW WHEN (SELECT status FROM route_plans WHERE id = NEW.route_plan_id) <> 'draft'
+BEGIN
+  SELECT RAISE(ABORT, 'Visits of an active or archived journey plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_route_visits_lock_update BEFORE UPDATE ON route_plan_visits
+FOR EACH ROW WHEN (SELECT status FROM route_plans WHERE id = OLD.route_plan_id) <> 'draft'
+BEGIN
+  SELECT RAISE(ABORT, 'Visits of an active or archived journey plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_route_visits_lock_delete BEFORE DELETE ON route_plan_visits
+FOR EACH ROW WHEN (SELECT status FROM route_plans WHERE id = OLD.route_plan_id) IN ('active', 'archived')
+BEGIN
+  SELECT RAISE(ABORT, 'Visits of an active or archived journey plan cannot be changed');
+END;
+`
   }
 ]
 

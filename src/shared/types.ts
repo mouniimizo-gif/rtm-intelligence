@@ -1,5 +1,6 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 import type { Classification, CustomerStatus, PlanStatus } from './constants'
+import type { RouteSettings } from './routeSchema'
 
 export interface AppInfo {
   name: string
@@ -394,4 +395,139 @@ export interface AssignmentHistoryEntry {
   assignedAt: string
   unassignedAt: string | null
   endReason: string | null
+}
+
+// ---------------------------------------------------------------- route planning (journey plans)
+
+export interface RoutePlanSummary {
+  id: number
+  territoryId: number
+  territoryCode: string
+  territoryName: string
+  /** Salesman / Brand Ambassador (the territory owner). */
+  ownerName: string | null
+  territoryColor: string
+  territoryPlanId: number
+  territoryPlanName: string
+  territoryPlanVersion: number
+  /** When this is not 'active', the territory plan was replaced and the journey plan is outdated. */
+  territoryPlanStatus: PlanStatus
+  version: number
+  status: PlanStatus
+  basedOnId: number | null
+  notes: string | null
+  createdAt: string
+  generatedAt: string | null
+  activatedAt: string | null
+  archivedAt: string | null
+  /** Customers with at least one visit. */
+  customerCount: number
+  /** Visits per 4-week cycle. */
+  visitCount: number
+}
+
+export interface RouteTerritoryRow {
+  territoryId: number
+  code: string
+  name: string
+  ownerName: string | null
+  color: string
+  /** Active customers assigned to the territory (with coordinates). */
+  activeCustomers: number
+  prospects: number
+  /** Journey plans of this territory, newest version first. */
+  plans: RoutePlanSummary[]
+}
+
+export interface RouteOverview {
+  /** The active territory plan (journey plans are made for its territories). */
+  territoryPlan: { id: number; name: string; version: number } | null
+  territories: RouteTerritoryRow[]
+  /** Active or draft journey plans whose territory plan has since been replaced. */
+  outdated: RoutePlanSummary[]
+}
+
+export interface RouteCustomer {
+  id: number
+  code: string
+  name: string
+  classification: Classification | null
+  status: CustomerStatus
+  typeName: string
+  address: string | null
+  district: string | null
+  lat: number
+  lng: number
+  /** Visits per 4-week cycle under the plan's settings. */
+  frequency: number
+  /** Minutes per visit under the plan's settings. */
+  visitMinutes: number
+}
+
+export interface RouteVisit {
+  customerId: number
+  /** 1–4 */
+  week: number
+  /** JavaScript day number (0 = Sunday … 6 = Saturday). */
+  weekday: number
+  /** Visit order within the day, from 1. */
+  sequence: number
+  /** Moved to this day by a person. */
+  manual: boolean
+}
+
+export interface RouteDayStats {
+  week: number
+  weekday: number
+  visits: number
+  /** Minutes at outlets (travel not included). */
+  minutes: number
+  /** Straight-line distance of the day's visit order in km (from/to the start point when set). NOT a road distance. */
+  straightKm: number
+  overVisits: boolean
+  overMinutes: boolean
+}
+
+export interface RouteSummaryStats {
+  /** Customers in the territory that this plan covers (active, plus prospects if chosen). */
+  eligibleCustomers: number
+  /** Customers with at least one visit in the plan. */
+  plannedCustomers: number
+  /** Eligible customers whose class frequency is 0 (not visited). */
+  notVisited: number
+  visitsPerCycle: number
+  /** Working days in the 4-week cycle. */
+  workingDays: number
+  avgVisitsPerDay: number
+  minDayVisits: number
+  maxDayVisits: number
+  /** Visits the frequencies need per cycle vs. the most the days allow (max visits per day × working days). */
+  requiredVisits: number
+  capacityVisits: number
+  totalStraightKm: number
+  daysOverLimit: number
+}
+
+export interface RoutePlanDetail {
+  plan: RoutePlanSummary
+  settings: RouteSettings
+  territory: Territory
+  customers: RouteCustomer[]
+  visits: RouteVisit[]
+  days: RouteDayStats[]
+  summary: RouteSummaryStats
+  /**
+   * Differences between the plan and the territory's current customers (null when the territory
+   * plan was replaced). missing = in the territory, should be visited, not in the plan;
+   * extra = in the plan but no longer in the territory, closed or no longer eligible.
+   */
+  changes: { missing: number[]; extra: number[] } | null
+  routingServiceConfigured: boolean
+}
+
+export interface RouteActivationResult {
+  plan: RoutePlanSummary
+  /** Journey plans archived by this activation (previous active plan of the salesman). */
+  archivedIds: number[]
+  backupFileName: string
 }

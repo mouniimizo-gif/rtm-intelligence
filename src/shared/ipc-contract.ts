@@ -31,6 +31,10 @@ import type {
   MapPointsResult,
   PlanActivationResult,
   PlanAnalysis,
+  RouteActivationResult,
+  RouteOverview,
+  RoutePlanDetail,
+  RoutePlanSummary,
   SaveFileResult,
   Territory,
   TerritoryPlanDetail,
@@ -40,6 +44,7 @@ import { CUSTOMER_SORT_FIELDS } from './types'
 import { BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
 import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 import { planNameSchema, planNotesSchema, territoryAttributesSchema, territoryGeometrySchema } from './territorySchema'
+import { routeNotesSchema, routeSettingsSchema } from './routeSchema'
 
 export { IPC_CHANNELS, type IpcChannel }
 
@@ -129,6 +134,11 @@ export const assignmentPinSchema = z
   })
   .strict()
 
+const weekday = z.number().int().min(0).max(6)
+export const routeCreateSchema = z.object({ territoryId: id, settings: routeSettingsSchema.optional(), notes: routeNotesSchema }).strict()
+export const routeUpdateSchema = z.object({ id, settings: routeSettingsSchema.optional(), notes: routeNotesSchema }).strict()
+export const routeMoveSchema = z.object({ id, customerId: id, fromWeekday: weekday, toWeekday: weekday }).strict()
+
 const importToken = z.string().regex(/^[0-9a-f-]{36}$/, 'Invalid import token')
 
 /** Request validation, executed in the main process for every call. */
@@ -174,7 +184,17 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.territoriesUpdate]: territoryUpdateSchema,
   [IPC_CHANNELS.territoriesDelete]: z.object({ id }).strict(),
   [IPC_CHANNELS.assignmentsPin]: assignmentPinSchema,
-  [IPC_CHANNELS.assignmentsHistory]: z.object({ customerId: id }).strict()
+  [IPC_CHANNELS.assignmentsHistory]: z.object({ customerId: id }).strict(),
+  [IPC_CHANNELS.routesOverview]: z.undefined(),
+  [IPC_CHANNELS.routesGet]: z.object({ id }).strict(),
+  [IPC_CHANNELS.routesCreate]: routeCreateSchema,
+  [IPC_CHANNELS.routesUpdate]: routeUpdateSchema,
+  [IPC_CHANNELS.routesGenerate]: z.object({ id }).strict(),
+  [IPC_CHANNELS.routesMoveCustomer]: routeMoveSchema,
+  [IPC_CHANNELS.routesCreateVersion]: z.object({ fromId: id }).strict(),
+  [IPC_CHANNELS.routesActivate]: z.object({ id }).strict(),
+  [IPC_CHANNELS.routesDeleteDraft]: z.object({ id }).strict(),
+  [IPC_CHANNELS.routesExport]: z.object({ id }).strict()
 } satisfies Record<IpcChannel, z.ZodType>
 
 export interface IpcContract {
@@ -227,6 +247,23 @@ export interface IpcContract {
   [IPC_CHANNELS.territoriesDelete]: { request: { id: number }; response: null }
   [IPC_CHANNELS.assignmentsPin]: { request: z.input<typeof assignmentPinSchema>; response: null }
   [IPC_CHANNELS.assignmentsHistory]: { request: { customerId: number }; response: AssignmentHistoryEntry[] }
+  [IPC_CHANNELS.routesOverview]: { request: undefined; response: RouteOverview }
+  [IPC_CHANNELS.routesGet]: { request: { id: number }; response: RoutePlanDetail }
+  /** A new draft journey plan for a territory of the active territory plan, generated straight away. */
+  [IPC_CHANNELS.routesCreate]: { request: z.input<typeof routeCreateSchema>; response: RoutePlanSummary }
+  /** Draft: new settings regenerate the visits. Notes can be changed on draft and active plans. */
+  [IPC_CHANNELS.routesUpdate]: { request: z.input<typeof routeUpdateSchema>; response: RoutePlanSummary }
+  /** Draft: regenerates the visits from the territory's current customers. */
+  [IPC_CHANNELS.routesGenerate]: { request: { id: number }; response: RoutePlanSummary }
+  /** Draft: moves a customer's visits from one weekday to another (all weeks). */
+  [IPC_CHANNELS.routesMoveCustomer]: { request: z.input<typeof routeMoveSchema>; response: RoutePlanSummary }
+  [IPC_CHANNELS.routesCreateVersion]: { request: { fromId: number }; response: RoutePlanSummary }
+  /** Makes a draft the active journey plan; the previous one is archived. A backup is taken first. */
+  [IPC_CHANNELS.routesActivate]: { request: { id: number }; response: RouteActivationResult }
+  /** Deletes a DRAFT journey plan (the user confirms in the UI first; a backup is taken). */
+  [IPC_CHANNELS.routesDeleteDraft]: { request: { id: number }; response: { backupFileName: string } }
+  /** Shows a Save dialog and writes the journey plan to an Excel file. */
+  [IPC_CHANNELS.routesExport]: { request: { id: number }; response: SaveFileResult }
 }
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
@@ -305,5 +342,17 @@ export interface RtmApi {
   assignments: {
     pin(req: Req<typeof IPC_CHANNELS.assignmentsPin>): Res<typeof IPC_CHANNELS.assignmentsPin>
     history(customerId: number): Res<typeof IPC_CHANNELS.assignmentsHistory>
+  }
+  routes: {
+    overview(): Res<typeof IPC_CHANNELS.routesOverview>
+    get(id: number): Res<typeof IPC_CHANNELS.routesGet>
+    create(req: Req<typeof IPC_CHANNELS.routesCreate>): Res<typeof IPC_CHANNELS.routesCreate>
+    update(req: Req<typeof IPC_CHANNELS.routesUpdate>): Res<typeof IPC_CHANNELS.routesUpdate>
+    generate(id: number): Res<typeof IPC_CHANNELS.routesGenerate>
+    moveCustomer(req: Req<typeof IPC_CHANNELS.routesMoveCustomer>): Res<typeof IPC_CHANNELS.routesMoveCustomer>
+    createVersion(fromId: number): Res<typeof IPC_CHANNELS.routesCreateVersion>
+    activate(id: number): Res<typeof IPC_CHANNELS.routesActivate>
+    deleteDraft(id: number): Res<typeof IPC_CHANNELS.routesDeleteDraft>
+    exportToExcel(id: number): Res<typeof IPC_CHANNELS.routesExport>
   }
 }

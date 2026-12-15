@@ -71,6 +71,18 @@ const api: RtmApi = {
   assignments: {
     pin: (req) => invoke(IPC_CHANNELS.assignmentsPin, req),
     history: (customerId) => invoke(IPC_CHANNELS.assignmentsHistory, { customerId })
+  },
+  routes: {
+    overview: () => invoke(IPC_CHANNELS.routesOverview),
+    get: (id) => invoke(IPC_CHANNELS.routesGet, { id }),
+    create: (req) => invoke(IPC_CHANNELS.routesCreate, req),
+    update: (req) => invoke(IPC_CHANNELS.routesUpdate, req),
+    generate: (id) => invoke(IPC_CHANNELS.routesGenerate, { id }),
+    moveCustomer: (req) => invoke(IPC_CHANNELS.routesMoveCustomer, req),
+    createVersion: (fromId) => invoke(IPC_CHANNELS.routesCreateVersion, { fromId }),
+    activate: (id) => invoke(IPC_CHANNELS.routesActivate, { id }),
+    deleteDraft: (id) => invoke(IPC_CHANNELS.routesDeleteDraft, { id }),
+    exportToExcel: (id) => invoke(IPC_CHANNELS.routesExport, { id })
   }
 }
 

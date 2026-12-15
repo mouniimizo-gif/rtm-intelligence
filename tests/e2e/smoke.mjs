@@ -58,7 +58,7 @@ try {
 
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
-  await page.click('text=Beat Planning')
+  await page.click('text=Coverage Analytics')
   await page.waitForSelector('text=This module is planned')
   check(true, 'sidebar navigation works')
   await page.click('text=Dashboard')
@@ -329,6 +329,52 @@ try {
   await page.click('nav >> text=Dashboard')
   await page.waitForSelector(`text=${drawnOk ? 2 : 1} territories`)
   check(true, 'dashboard shows the active territory plan')
+
+  // ---- Route Planning (journey plans for the territories of the active plan) ----
+  await page.click('nav >> text=Route Planning')
+  await page.waitForSelector('text=No journey plan for T01 yet')
+  check(true, 'route planning lists the territories of the active territory plan')
+  await page.click('button:has-text("Create journey plan")')
+  await page.click('[role=dialog] button:has-text("Create draft")')
+  await page.waitForSelector('text=Created a draft journey plan for T01')
+  await page.waitForSelector('text=4-week calendar')
+  const routeOverview = await page.evaluate(() => window.rtm.routes.overview())
+  const routeDraft = routeOverview.ok ? routeOverview.data.territories.find((t) => t.code === 'T01')?.plans[0] : null
+  const routeDetail = routeDraft ? await page.evaluate((id) => window.rtm.routes.get(id), routeDraft.id) : null
+  check(Boolean(routeDetail?.ok && routeDetail.data.summary.visitsPerCycle > 0 && routeDetail.data.summary.daysOverLimit === 0),
+    `journey plan generated (${routeDetail?.ok ? routeDetail.data.summary.visitsPerCycle : '?'} visits per 4 weeks, ${routeDetail?.ok ? routeDetail.data.summary.minDayVisits + '–' + routeDetail.data.summary.maxDayVisits : '?'} per day)`)
+  const stopMarkers = await page.waitForSelector('.route-map .route-stop', { timeout: 10000 }).then(() => page.locator('.route-map .route-stop').count(), () => 0)
+  check(stopMarkers > 0 && stopMarkers === await page.locator('.route-stop-list li').count(), `the selected day's route is drawn with ${stopMarkers} numbered stops`)
+  await page.screenshot({ path: path.join(root, 'test-results', 'route-planning.png') })
+
+  // Move the first outlet of the day to another day (draft only).
+  await page.locator('.route-stop-list li button').first().click()
+  const moveOptions = await page.locator('#move-day option').allTextContents()
+  await page.selectOption('#move-day', { label: moveOptions[1] })
+  await page.waitForSelector(`text=Moved to ${moveOptions[1]} (all weeks)`)
+  check(true, 'an outlet can be moved to another day in a draft')
+
+  // Activate (confirmation + backup) and export to Excel.
+  await page.getByRole('button', { name: 'Activate', exact: true }).click()
+  await page.click('[role=dialog] button:has-text("Activate journey plan")')
+  await page.waitForSelector('text=is now the active journey plan')
+  const backups4 = await page.evaluate(() => window.rtm.backup.list())
+  check(backups4.ok && backups4.data.some((b) => b.fileName.includes('pre-route-activation')), 'backup taken before activating a journey plan')
+  const routeExportPath = path.join(userData, 'e2e-journey.xlsx')
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
+  }, routeExportPath)
+  await page.click('button:has-text("Export to Excel")')
+  await page.waitForSelector('text=visits to')
+  const journeyBook = new ExcelJS.Workbook()
+  await journeyBook.xlsx.readFile(routeExportPath)
+  check(journeyBook.getWorksheet('Journey plan')?.rowCount === 1 + (routeDetail?.ok ? routeDetail.data.summary.visitsPerCycle : -1), 'journey plan exported to Excel, one row per visit')
+  const fixed = routeDraft ? await page.evaluate((id) => window.rtm.routes.generate(id), routeDraft.id) : null
+  check(Boolean(fixed && !fixed.ok && fixed.error.code === 'CONFLICT'), 'the active journey plan cannot be regenerated')
+  await page.locator('.route-grid-card').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-calendar.png') })
+  await page.locator('.route-day-layout').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-active.png') })
 
   // Remove the boundary layer (confirmation + backup first).
   await page.click('nav >> text=Geographic Explorer')
