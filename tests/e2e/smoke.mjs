@@ -58,9 +58,12 @@ try {
 
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
-  await page.click('text=Coverage Analytics')
+  await page.click('text=Settings & Backup')
   await page.waitForSelector('text=This module is planned')
   check(true, 'sidebar navigation works')
+  await page.click('nav >> text=Coverage Analytics')
+  await page.waitForSelector('text=No outlets in scope')
+  check(true, 'coverage analytics explains an empty database (no demo data)')
   await page.click('text=Dashboard')
   await page.waitForSelector('text=Total outlets')
 
@@ -375,6 +378,35 @@ try {
   await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-calendar.png') })
   await page.locator('.route-day-layout').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-active.png') })
+
+  // ---- Coverage Analytics (read-only) ----
+  await page.click('nav >> text=Coverage Analytics')
+  await page.waitForSelector('text=Covered by journey plans')
+  const cov = await page.evaluate(() => window.rtm.coverage.get({ includeProspects: false }))
+  const activeRoute = await page.evaluate(() => window.rtm.routes.overview())
+  const routedCustomers = activeRoute.ok ? activeRoute.data.territories.flatMap((t) => t.plans).filter((p) => p.status === 'active').reduce((n, p) => n + p.customerCount, 0) : -1
+  const stageSum = cov.ok ? Object.values(cov.data.stages).reduce((a, b) => a + b, 0) : -1
+  check(cov.ok && cov.data.totals.covered === routedCustomers && cov.data.totals.covered > 0 && stageSum === cov.data.totals.outlets,
+    `coverage report: ${cov.ok ? cov.data.totals.covered : '?'} of ${cov.ok ? cov.data.totals.outlets : '?'} outlets covered, matching the active journey plan`)
+  check(cov.ok && cov.data.gaps.length === cov.data.totals.outlets - cov.data.totals.covered && cov.data.gaps.every((g) => g.stage !== 'covered'),
+    'every uncovered outlet is listed with a reason')
+  await page.getByRole('button', { name: 'District', exact: true }).click()
+  await page.waitForSelector('th:has-text("Governorate")')
+  check(true, 'coverage breakdown switches to districts')
+  const coverageExportPath = path.join(userData, 'e2e-coverage.xlsx')
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
+  }, coverageExportPath)
+  await page.click('button:has-text("Export to Excel")')
+  await page.waitForSelector('text=Saved the coverage report')
+  const coverageBook = new ExcelJS.Workbook()
+  await coverageBook.xlsx.readFile(coverageExportPath)
+  check(cov.ok && coverageBook.getWorksheet('Gaps')?.rowCount === 1 + cov.data.gaps.length && Boolean(coverageBook.getWorksheet('By territory')),
+    'coverage report exported to Excel with every gap row')
+  await page.getByRole('button', { name: 'Territory', exact: true }).click()
+  await page.screenshot({ path: path.join(root, 'test-results', 'coverage.png') })
+  await page.locator('#coverage-gaps').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: path.join(root, 'test-results', 'coverage-gaps.png') })
 
   // Remove the boundary layer (confirmation + backup first).
   await page.click('nav >> text=Geographic Explorer')

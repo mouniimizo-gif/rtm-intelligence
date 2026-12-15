@@ -301,3 +301,21 @@ button { font: inherit; }
 .route-class-table td, .route-class-table th { padding: 6px 8px; }
 .route-class-table .select, .route-class-table .input { width: 100%; }
 @media (max-width: 1250px) { .route-layout { grid-template-columns: 240px minmax(0, 1fr); } }
+
+/* ---------- Coverage Analytics ---------- */
+.coverage-page { max-width: 1500px; }
+.coverage-stages { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.coverage-stage button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: minmax(220px, 40%) 1fr 130px; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.coverage-stage button:hover:not(:disabled), .coverage-stage button:focus-visible { background: var(--accent-soft); outline: none; }
+.coverage-stage button:disabled { cursor: default; }
+.coverage-stage.zero { opacity: 0.55; }
+.coverage-stage.covered .barlist-bar { background: #008a17; }
+.coverage-stage.covered { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+.coverage-stage-label { display: flex; flex-direction: column; gap: 2px; }
+.coverage-stage-value { text-align: right; font-variant-numeric: tabular-nums; }
+.coverage-table-card, .coverage-gaps-card { flex: none; }
+.coverage-table-card .table-scroll, .coverage-gaps-card .table-scroll { max-height: 460px; min-height: 0; }
+.coverage-dimensions, .coverage-gaps-card > .toolbar { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.coverage-meter { display: inline-block; width: 56px; height: 6px; border-radius: 3px; background: var(--surface-muted); border: 1px solid var(--border); vertical-align: middle; margin-right: 6px; overflow: hidden; }
+.coverage-meter > span { display: block; height: 100%; background: var(--accent); }
+.coverage-stage.zero .barlist-bar { display: none; }

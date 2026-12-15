@@ -111,3 +111,58 @@ export const ROUTE_LIMITS = {
   notes: 1000,
   startLabel: 60
 } as const
+
+/**
+ * Coverage Analytics: where each outlet in scope stands, from "no coordinates" to "covered".
+ * Listed in the order an outlet moves through them; the first one that applies wins.
+ */
+export const COVERAGE_STAGES = [
+  'no_coordinates',
+  'no_territory_plan',
+  'outside',
+  'overlap',
+  'pending_assignment',
+  'no_journey_plan',
+  'not_in_journey_plan',
+  'covered'
+] as const
+export type CoverageStage = (typeof COVERAGE_STAGES)[number]
+
+export const COVERAGE_STAGE_LABELS: Record<CoverageStage, string> = {
+  no_coordinates: 'No coordinates',
+  no_territory_plan: 'No active territory plan',
+  outside: 'Outside all territories',
+  overlap: 'Inside two or more territories',
+  pending_assignment: 'Inside a territory, assignments not updated',
+  no_journey_plan: 'Territory has no active journey plan',
+  not_in_journey_plan: 'Not in the territory’s journey plan',
+  covered: 'Covered by an active journey plan'
+}
+
+/** What to do about each gap (shown in the app and in the Excel export). */
+export const COVERAGE_STAGE_ACTIONS: Record<CoverageStage, string> = {
+  no_coordinates: 'Add latitude/longitude (Customers or Excel import)',
+  no_territory_plan: 'Activate a territory plan (Territory Management)',
+  outside: 'Extend a territory or pin the outlet (Territory Management)',
+  overlap: 'Fix the overlapping territories or pin the outlet (Territory Management)',
+  pending_assignment: 'Click "Update assignments" on the active plan (Territory Management)',
+  no_journey_plan: 'Create and activate a journey plan (Route Planning)',
+  not_in_journey_plan: 'Make a new journey plan version (Route Planning)',
+  covered: '—'
+}
+
+export const COVERAGE_DIMENSIONS = ['territory', 'governorate', 'district', 'customerType', 'classification'] as const
+export type CoverageDimension = (typeof COVERAGE_DIMENSIONS)[number]
+
+export const COVERAGE_DIMENSION_LABELS: Record<CoverageDimension, string> = {
+  territory: 'Territory',
+  governorate: 'Governorate',
+  district: 'District',
+  customerType: 'Customer type',
+  classification: 'Class'
+}
+
+export const COVERAGE_LIMITS = {
+  /** Most gap rows sent to the screen; the Excel export always has all of them. */
+  maxGaps: 20000
+} as const

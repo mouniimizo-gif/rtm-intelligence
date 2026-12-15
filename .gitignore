@@ -2,7 +2,7 @@ node_modules/
 out/
 dist/
 release/
-coverage/
+/coverage/
 *.log
 *.db
 *.db-wal

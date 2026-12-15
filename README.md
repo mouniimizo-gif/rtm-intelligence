@@ -18,7 +18,8 @@ territories, beat planning, route planning and coverage analytics.
 | Geographic Explorer: map of customers, clusters, colour by type/class/status, shared filters, details, boundary import, tile settings | ✅ Built |
 | Territory Management: draw / edit territories, salesman, colours, versioned plans (draft / active / archived), point-in-polygon assignment, overlaps, manual pins, assignment history | ✅ Built |
 | Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order (straight-line), manual moves, versions, Excel export | ✅ Built |
-| Auto Allocation, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
+| Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
+| Auto Allocation, Settings & Backup UI | ⏳ Planned |
 
 ---
 
@@ -271,6 +272,28 @@ territory plan is activated, the old journey plans are listed under *From replac
 plans*; **New version** moves the plan (and its settings) to the same territory in the new
 territory plan.
 
+## Using Coverage Analytics
+
+Sidebar → Execution → **Coverage Analytics**. A read-only report: it changes nothing in the
+database, so you can open it as often as you like.
+
+- **Outlets in scope** are *active* customers (tick **Include prospects** to add prospects).
+  Inactive and closed customers are never counted.
+- An outlet is **covered** when it has at least one visit in the **active journey plan** of its
+  territory (in the active territory plan).
+- **Where coverage is lost** gives every outlet in scope exactly one place, in this order:
+  no coordinates → no active territory plan → outside all territories → inside two or more
+  territories → inside a territory but assignments not updated → territory has no active
+  journey plan → not in the territory's journey plan → covered. Each reason says what to do.
+  Click a reason to list its outlets.
+- **Coverage by** territory (with the salesman), governorate, district, customer type or class:
+  assigned %, covered %, visits per 4 weeks, class A covered, potential covered and the
+  **potential gap** (sum of the potential scores of outlets that are not covered). Click a column
+  header to sort; the default puts the biggest gap first.
+- **Uncovered outlets** lists them highest potential first (200 on screen). **Export to Excel**
+  saves a workbook with a *Summary*, one sheet per breakdown and a *Gaps* sheet with every
+  uncovered outlet, its reason and what to do.
+
 ## Where is my data?
 
 | What | Location |
@@ -299,6 +322,8 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
   have viewed may be cached by the app, but there is no offline map download.
 - **Geocoding:** no bulk address lookup against public servers. Coordinates come from your data.
 - **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
+- **Coverage:** "covered" means *planned* in an active journey plan. The app does not record
+  actual visits yet, so it cannot measure visit compliance.
 - **Territories:** assignment is by location only (point-in-polygon), not by road access or
   workload. Balanced automatic territories come with the Auto Allocation module.
 - **Routing:** journey plan distances are **straight-line** distances between outlets (labelled

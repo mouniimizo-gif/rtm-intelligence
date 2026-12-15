@@ -52,7 +52,9 @@ export const IPC_CHANNELS = {
   routesCreateVersion: 'routes:create-version',
   routesActivate: 'routes:activate',
   routesDeleteDraft: 'routes:delete-draft',
-  routesExport: 'routes:export'
+  routesExport: 'routes:export',
+  coverageGet: 'coverage:get',
+  coverageExport: 'coverage:export'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]
