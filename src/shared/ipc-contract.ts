@@ -12,6 +12,8 @@
 import { z } from 'zod'
 import { IPC_CHANNELS, type IpcChannel } from './ipc-channels'
 import type {
+  AllocationInfo,
+  AutoAllocationResult,
   AppInfo,
   AppSettings,
   AssignmentHistoryEntry,
@@ -48,6 +50,7 @@ import { BACKUP_FILE_PATTERN, BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES
 import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 import { planNameSchema, planNotesSchema, territoryAttributesSchema, territoryGeometrySchema } from './territorySchema'
 import { routeNotesSchema, routeSettingsSchema } from './routeSchema'
+import { autoAllocationSchema } from './allocationSchema'
 
 export { IPC_CHANNELS, type IpcChannel }
 
@@ -195,6 +198,8 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.territoriesCreate]: territoryCreateSchema,
   [IPC_CHANNELS.territoriesUpdate]: territoryUpdateSchema,
   [IPC_CHANNELS.territoriesDelete]: z.object({ id }).strict(),
+  [IPC_CHANNELS.allocationInfo]: z.undefined(),
+  [IPC_CHANNELS.allocationGenerate]: autoAllocationSchema,
   [IPC_CHANNELS.assignmentsPin]: assignmentPinSchema,
   [IPC_CHANNELS.assignmentsHistory]: z.object({ customerId: id }).strict(),
   [IPC_CHANNELS.routesOverview]: z.undefined(),
@@ -270,6 +275,10 @@ export interface IpcContract {
   [IPC_CHANNELS.territoriesUpdate]: { request: z.input<typeof territoryUpdateSchema>; response: Territory }
   /** Deletes a territory from a DRAFT plan. */
   [IPC_CHANNELS.territoriesDelete]: { request: { id: number }; response: null }
+  /** What Auto Allocation would split (read-only). */
+  [IPC_CHANNELS.allocationInfo]: { request: undefined; response: AllocationInfo }
+  /** Splits the outlets into balanced territories and saves them as a NEW draft plan. Never activates. */
+  [IPC_CHANNELS.allocationGenerate]: { request: z.input<typeof autoAllocationSchema>; response: AutoAllocationResult }
   [IPC_CHANNELS.assignmentsPin]: { request: z.input<typeof assignmentPinSchema>; response: null }
   [IPC_CHANNELS.assignmentsHistory]: { request: { customerId: number }; response: AssignmentHistoryEntry[] }
   [IPC_CHANNELS.routesOverview]: { request: undefined; response: RouteOverview }
@@ -377,6 +386,10 @@ export interface RtmApi {
     create(req: Req<typeof IPC_CHANNELS.territoriesCreate>): Res<typeof IPC_CHANNELS.territoriesCreate>
     update(req: Req<typeof IPC_CHANNELS.territoriesUpdate>): Res<typeof IPC_CHANNELS.territoriesUpdate>
     remove(id: number): Res<typeof IPC_CHANNELS.territoriesDelete>
+  }
+  allocation: {
+    info(): Res<typeof IPC_CHANNELS.allocationInfo>
+    generate(req: Req<typeof IPC_CHANNELS.allocationGenerate>): Res<typeof IPC_CHANNELS.allocationGenerate>
   }
   assignments: {
     pin(req: Req<typeof IPC_CHANNELS.assignmentsPin>): Res<typeof IPC_CHANNELS.assignmentsPin>

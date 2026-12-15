@@ -48,9 +48,9 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Draw and edit territory polygons', 'Versioned plans (draft / active / archived)', 'Point-in-polygon assignment with Turf.js', 'Assignment history']
   },
   {
-    id: 'auto-allocation', label: 'Auto Allocation', path: '/auto-allocation', icon: Wand2, group: 'Territories', status: 'planned',
-    summary: 'Suggest balanced territories automatically.',
-    plannedFeatures: ['Balance by outlet count, potential or workload', 'Suggestions saved as a draft plan for review', 'Side-by-side comparison with the active plan']
+    id: 'auto-allocation', label: 'Auto Allocation', path: '/auto-allocation', icon: Wand2, group: 'Territories', status: 'available',
+    summary: 'Split your outlets into balanced, compact territories, saved as a draft plan to review.',
+    plannedFeatures: ['Balance by visit workload, outlet count or potential', 'Compact, connected territories without gaps or overlaps', 'Salesmen and key-account pins kept from the active plan', 'Saved as a new draft plan for review; never activated automatically']
   },
   {
     id: 'route-planning', label: 'Route Planning', path: '/route-planning', icon: Route, group: 'Execution', status: 'available',

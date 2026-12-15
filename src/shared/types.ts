@@ -411,6 +411,63 @@ export interface AssignmentUpdateResult {
   inOverlap: number
 }
 
+/** What Auto Allocation will work with (read-only, shown in the dialog). */
+export interface AllocationInfo {
+  /** Not-closed outlets with coordinates: they are split and placed. */
+  outlets: number
+  active: number
+  prospects: number
+  inactive: number
+  /** Distinct coordinates (outlets at the same spot always stay together). */
+  locations: number
+  /** Not-closed outlets without coordinates: cannot be allocated. */
+  withoutCoordinates: number
+  /** Outlets with a potential score (potential balance). */
+  withPotential: number
+  activePlan: { id: number; name: string; version: number; territoryCount: number; pins: number; owners: number } | null
+  /** Settings of the latest journey plan, if any, else the defaults (visits and minutes by class). */
+  suggestedFrequency: { A: number; B: number; C: number; none: number }
+  suggestedVisitMinutes: { A: number; B: number; C: number; none: number }
+}
+
+export interface AllocatedTerritorySummary {
+  territoryId: number
+  code: string
+  name: string
+  ownerName: string | null
+  outlets: number
+  /** Balanced figure (minutes per cycle, outlets or potential). */
+  load: number
+  /** Deviation from the average load, percent (+ heavier, − lighter). */
+  deviationPct: number
+  /**
+   * Estimated straight-line km driven between outlets per 4-week cycle (visits × distance to the
+   * nearest other outlet location). Not a road distance.
+   */
+  travelKm: number
+  /** Straight-line km from the territory centre: average and largest. */
+  meanKm: number
+  maxKm: number
+  /** Code and name of the active-plan territory it took most outlets from. */
+  takenOverFrom: string | null
+}
+
+export interface AutoAllocationResult {
+  plan: TerritoryPlanSummary
+  balanceBy: 'workload' | 'distance' | 'outlets' | 'potential'
+  totalLoad: number
+  targetLoad: number
+  /** Largest deviation from the average, percent. */
+  maxDeviationPct: number
+  territories: AllocatedTerritorySummary[]
+  /** Outlets split (not closed, with coordinates). */
+  outlets: number
+  pinsKept: number
+  /** Pins of the active plan whose territory has no successor (fewer territories) or whose outlet is closed / has no coordinates. */
+  pinsDropped: number
+  durationMs: number
+}
+
 export interface PlanActivationResult {
   plan: TerritoryPlanSummary
   previousPlanId: number | null

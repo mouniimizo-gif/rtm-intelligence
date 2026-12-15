@@ -20,7 +20,7 @@ territories, beat planning, route planning and coverage analytics.
 | Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order (straight-line), manual moves, versions, Excel export | ✅ Built |
 | Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
 | Settings & Backup: backup list, manual backups, safe restore, automatic daily backup, database information and check, customer types, map background | ✅ Built |
-| Auto Allocation | ⏳ Planned |
+| Auto Allocation: split outlets into balanced, compact territories (by visit workload, outlet count or potential), salesmen and key-account pins kept from the active plan, saved as a draft to review | ✅ Built |
 
 ---
 
@@ -232,6 +232,40 @@ archived plans cannot be deleted; deleting a draft asks for confirmation and tak
 `pre-plan-delete` backup first. The Customers list, the Excel export and the Dashboard show the
 territory from the active plan.
 
+## Using Auto Allocation
+
+Auto Allocation draws the territories for you. Open **Auto Allocation** in the sidebar (or
+**Auto allocate** in Territory Management):
+
+1. Enter the **number of territories** (usually one per salesman) and a name for the new plan.
+2. Choose what to **balance**:
+   - *Visit workload* (recommended): visits per 4-week cycle × minutes per visit, by class
+     (A/B/C/not classified). The values of your latest journey plan are suggested.
+   - *Travel distance*: each salesman drives about the same **estimated straight-line km**
+     between outlets per 4 weeks (visits by class × distance to the nearest other outlet).
+     Territories in sparse areas get fewer outlets than city ones. It is an estimate, not road km.
+   - *Number of outlets*, or *Total potential score*.
+   Active outlets always count; prospects only if you tick the box; inactive outlets are placed
+   in a territory but do not count. The *allowed difference* (default ±5 %) sets how even the
+   territories must be: smaller is more even, but shapes can become less compact.
+3. Keep **Keep salesmen and key-account pins from the active plan** ticked to limit disruption:
+   each new territory takes the salesman of the current territory it shares the most outlets
+   with, and the manual pins of that territory move with it.
+4. Click **Create draft plan**. A table shows each territory's outlets, workload, difference from
+   the average, estimated straight-line km per 4 weeks and straight-line spread (average and largest km from its centre).
+
+The result is a **new draft plan** (marked *auto*). Nothing else changes: the active plan and
+your other drafts are not touched, and nothing is activated. Review it on the map, adjust shapes,
+names and salesmen with the normal tools, then **Activate plan** (a backup is taken first). If
+you don't like it, run Auto Allocation again with other settings, or delete the draft.
+
+How it works: outlets are grouped into compact clusters of about equal load (balanced k-means on
+straight-line distance), each cluster is made one connected area, and its shape is drawn around
+its own outlets (Voronoi cells), so every outlet lies inside its territory and territories share
+borders without gaps or overlaps. Outlets at the same coordinates always stay together. Shapes
+cover the area of your outlets plus a small margin; outlets added later outside it show as
+*outside* until you extend a territory. Roads, rivers and travel time are **not** considered.
+
 ## Using Route Planning (journey plans)
 
 Sidebar → Execution → **Route Planning**. (Beat planning and route planning are one module.)
@@ -350,8 +384,9 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
 - **Coverage:** "covered" means *planned* in an active journey plan. The app does not record
   actual visits yet, so it cannot measure visit compliance.
-- **Territories:** assignment is by location only (point-in-polygon), not by road access or
-  workload. Balanced automatic territories come with the Auto Allocation module.
+- **Territories:** assignment is by location only (point-in-polygon), not by road access.
+  Auto Allocation balances workload on straight-line geography: it does not know about roads,
+  the Nile, canals or desert, so check the draft on the map before activating it.
 - **Routing:** journey plan distances are **straight-line** distances between outlets (labelled
   as such everywhere, including the Excel export); they are shorter than road distances. The app
   does not estimate travel time. Road distances will need a routing service (not built yet).

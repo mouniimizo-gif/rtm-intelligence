@@ -48,6 +48,7 @@ import {
   moveCustomerDay,
   updateRoutePlan
 } from '../db/repositories/routes'
+import { generateAutoPlan, getAllocationInfo } from '../services/territories/allocation'
 import { writeRouteWorkbook } from '../services/routes/excel'
 import { computeCoverage, getCoverageReport } from '../db/repositories/coverage'
 import { writeCoverageWorkbook } from '../services/coverage/excel'
@@ -262,6 +263,9 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
   )
   registerHandler(IPC_CHANNELS.plansAnalyze, (req) => analyzePlan(db, req.id), isTrustedSender)
   registerHandler(IPC_CHANNELS.plansUpdateAssignments, (req) => updateAssignments(db, req.id), isTrustedSender)
+  // Auto Allocation only ADDS a new draft plan; nothing existing is changed, so no backup is needed.
+  registerHandler(IPC_CHANNELS.allocationInfo, () => getAllocationInfo(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.allocationGenerate, (req) => generateAutoPlan(db, req), isTrustedSender)
   registerHandler(IPC_CHANNELS.territoriesCreate, (req) => createTerritory(db, req), isTrustedSender)
   registerHandler(IPC_CHANNELS.territoriesUpdate, (req) => updateTerritory(db, req), isTrustedSender)
   registerHandler(IPC_CHANNELS.territoriesDelete, (req) => (deleteTerritory(db, req.id), null), isTrustedSender)

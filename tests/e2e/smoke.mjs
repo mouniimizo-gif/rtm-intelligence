@@ -60,8 +60,9 @@ try {
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
   await page.click('nav >> text=Auto Allocation')
-  await page.waitForSelector('text=This module is planned')
-  check(true, 'sidebar navigation works')
+  await page.waitForSelector('[role=dialog] >> text=No outlets with coordinates yet')
+  check(await page.isDisabled('[role=dialog] button:has-text("Create draft plan")'), 'sidebar navigation works; Auto Allocation explains an empty database')
+  await page.click('[role=dialog] button:has-text("Cancel")')
   await page.click('nav >> text=Coverage Analytics')
   await page.waitForSelector('text=No outlets in scope')
   check(true, 'coverage analytics explains an empty database (no demo data)')
@@ -329,6 +330,30 @@ try {
   await page.waitForSelector('text=Created draft version 2')
   check((await page.locator('#plan-select option').allTextContents()).some((t) => t.includes('v1 (Active)')) && await page.isVisible('[aria-label="Territories"] >> text=T01'),
     'new version is a draft copy; the active plan stays active')
+
+  // Auto Allocation: a NEW draft with balanced territories; the active plan is not changed.
+  await page.click('button:has-text("Auto allocate")')
+  await page.waitForSelector('[role=dialog] >> text=outlets with coordinates')
+  await page.locator('#aa-count').fill('2')
+  await page.locator('#aa-name').fill('E2E auto')
+  await page.click('[role=dialog] button:has-text("Create draft plan")')
+  await page.waitForSelector('text=Draft plan created')
+  check((await page.locator('[role=dialog] tbody tr').count()) === 2, 'auto allocation shows the balance of each new territory')
+  await page.screenshot({ path: path.join(root, 'test-results', 'auto-allocation-result.png') })
+  await page.click('[role=dialog] button:has-text("Review on the map")')
+  await page.waitForSelector('text=Auto Allocation created the draft')
+  const autoPlans = await page.evaluate(() => window.rtm.plans.list())
+  const autoPlan = autoPlans.ok ? autoPlans.data.find((p) => p.name === 'E2E auto') : undefined
+  const autoAnalysis = autoPlan ? await page.evaluate((id) => window.rtm.plans.analyze(id), autoPlan.id) : null
+  check(autoPlan?.status === 'draft' && autoPlan.source === 'auto' && autoPlans.data.some((p) => p.status === 'active' && p.version === 1),
+    'auto allocation creates a draft marked automatic and leaves the active plan active')
+  check(autoAnalysis?.ok && autoAnalysis.data.unassigned === 0 && autoAnalysis.data.overlaps.length === 0 && autoAnalysis.data.territories.every((t) => t.customers > 0),
+    'every outlet falls inside exactly one auto-allocated territory')
+  await page.screenshot({ path: path.join(root, 'test-results', 'auto-allocation-draft.png') })
+  const byKm = await page.evaluate(() => window.rtm.allocation.generate({ planName: 'E2E auto km', territoryCount: 2, balanceBy: 'distance', tolerancePct: 10, includeProspects: false,
+    frequency: { A: 4, B: 2, C: 1, none: 1 }, visitMinutes: { A: 30, B: 20, C: 15, none: 15 }, keepFromActivePlan: false }))
+  check(byKm.ok && byKm.data.territories.length === 2 && byKm.data.territories.every((t) => t.travelKm > 0 && t.load === t.travelKm),
+    'auto allocation balances estimated straight-line travel km')
 
   await page.click('nav >> text=Dashboard')
   await page.waitForSelector(`text=${drawnOk ? 2 : 1} territories`)

@@ -47,6 +47,8 @@ export const IPC_CHANNELS = {
   territoriesCreate: 'territories:create',
   territoriesUpdate: 'territories:update',
   territoriesDelete: 'territories:delete',
+  allocationInfo: 'allocation:info',
+  allocationGenerate: 'allocation:generate',
   assignmentsPin: 'assignments:pin',
   assignmentsHistory: 'assignments:history',
   routesOverview: 'routes:overview',

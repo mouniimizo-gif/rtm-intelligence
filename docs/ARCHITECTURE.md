@@ -176,6 +176,46 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   `TerritoryAllocator` interface and `saveSuggestionAsDraft()`, which stores a suggestion as a new
   draft plan with `source = 'auto'`. Generated plans are reviewed and activated like any draft.
 
+## Auto Allocation
+
+- **No schema change.** `allocation:info` (read-only scope counts, active plan, suggested visit
+  settings from the latest journey plan) and `allocation:generate` (settings validated by
+  `src/shared/allocationSchema.ts`). Generation only **adds** a new draft plan (`source = 'auto'`,
+  `saveSuggestionAsDraft`), so no backup is taken; nothing is activated or overwritten, and a
+  duplicate plan name is refused.
+- **Scope** = territory-assignment scope: not closed, with coordinates. **Load** per outlet:
+  `outlets` = 1, `potential` = score, `workload` = visits per cycle × minutes by class,
+  `distance` = visits per cycle × the outlet's share of the straight-line km to the nearest other
+  outlet location (`travelShareKm`: Delaunay neighbours + haversine; outlets at one spot share it).
+  Summed over a territory this estimates the km driven between outlets per cycle (a short route ≈
+  the sum of nearest-neighbour hops), and it is additive, so the same engine balances it. Every
+  result reports this `travelKm` estimate per territory. Only active
+  outlets (and prospects when chosen) count; the rest weigh 0 but are still placed.
+- **Engine** (`src/main/services/territories/autoAllocate.ts`, pure, deterministic): outlets at the
+  same coordinates form one *site*; sites are projected to a local km grid (affine in lat/lng, so
+  straight edges stay straight). d3-delaunay (ISC) gives the Voronoi cells, clipped to the bbox +
+  max(2 km, 3 % of the span); two sites are neighbours when their clipped cells share an edge.
+  Weighted k-means++ seeds (fixed seed), up to 40 rounds of capacity-limited nearest-centre
+  assignment (regret order, capacity = target × (1 + tolerance/2) or target + biggest site),
+  then: split territories keep their heaviest piece and other pieces join the neighbour with the
+  longest shared border; border sites move from heavier to lighter neighbours (cheapest
+  compactness cost first, only if the source stays connected and the pair gap shrinks) until all
+  loads are within the tolerance; connectivity is enforced again. Shapes = union of the cluster's
+  cells by cancelling shared edges (vertices quantised to 1 mm), rings traced with a left-most
+  turn rule, collinear points dropped, holes attached to their outer ring; Polygon or
+  MultiPolygon, rounded to 1e-8°. Every outlet is strictly inside its own cell, so point-in-polygon
+  reproduces the clusters and territories share borders exactly. 10,000 outlets / 40 territories
+  run in about a second.
+- **Continuity** (`keepFromActivePlan`): new clusters are matched one-to-one to active-plan
+  territories by shared open assignments (greedy, largest overlap first). A matched territory
+  passes on its owner (salesman) and its open manual pins (re-created as draft pins); pins of
+  unmatched territories, closed outlets or outlets without coordinates are dropped and counted.
+  Reported figures are after pins.
+- **Build:** d3-delaunay and its dependencies are ES-module-only, so they are bundled into the main
+  process (`externalizeDepsPlugin({ exclude })` in `electron.vite.config.ts`).
+- **UI:** `components/territories/AutoAllocationDialog.tsx` (settings → result table); the sidebar
+  item opens Territory Management with the dialog open. The new draft is selected afterwards.
+
 ## Route Planning (journey plans)
 
 - **Scope:** one journey plan per territory of the active territory plan; the territory owner is
