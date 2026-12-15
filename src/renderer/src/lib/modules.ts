@@ -58,9 +58,9 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Visit frequency by classification', 'Day-of-week beats over a 4-week cycle', 'Workload balancing per salesman', 'Visit order using straight-line distance', 'Road distance and travel time only when a routing service is configured']
   },
   {
-    id: 'coverage', label: 'Coverage Analytics', path: '/coverage', icon: Radar, group: 'Execution', status: 'planned',
-    summary: 'Measure coverage and white space.',
-    plannedFeatures: ['Coverage by governorate, district and territory', 'Unassigned outlets', 'Potential vs. coverage gaps']
+    id: 'coverage', label: 'Coverage Analytics', path: '/coverage', icon: Radar, group: 'Execution', status: 'available',
+    summary: 'Which outlets are covered by territories and journey plans, and where the gaps are.',
+    plannedFeatures: ['Coverage by territory, governorate, district, customer type and class', 'Reason for every uncovered outlet', 'Potential covered vs. potential gap', 'Excel export of the full gap list']
   },
   {
     id: 'settings', label: 'Settings & Backup', path: '/settings', icon: Settings, group: 'System', status: 'planned',

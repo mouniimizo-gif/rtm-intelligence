@@ -26,9 +26,9 @@ describe('App shell', () => {
 
   it('shows the planned-features page for an unbuilt module', async () => {
     installMockApi()
-    window.location.hash = '#/coverage'
+    window.location.hash = '#/settings'
     render(<App />)
     expect(await screen.findByText(/This module is planned/)).toBeInTheDocument()
-    expect(screen.getByText(/Coverage by governorate, district and territory/)).toBeInTheDocument()
+    expect(screen.getByText(/Create and restore backups/)).toBeInTheDocument()
   })
 })

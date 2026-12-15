@@ -20,6 +20,7 @@ import type {
   BoundaryImportResult,
   BoundaryLayerData,
   BoundaryLayerInfo,
+  CoverageReport,
   Customer,
   CustomerFacets,
   CustomerListResult,
@@ -139,6 +140,8 @@ export const routeCreateSchema = z.object({ territoryId: id, settings: routeSett
 export const routeUpdateSchema = z.object({ id, settings: routeSettingsSchema.optional(), notes: routeNotesSchema }).strict()
 export const routeMoveSchema = z.object({ id, customerId: id, fromWeekday: weekday, toWeekday: weekday }).strict()
 
+export const coverageQuerySchema = z.object({ includeProspects: z.boolean() }).strict()
+
 const importToken = z.string().regex(/^[0-9a-f-]{36}$/, 'Invalid import token')
 
 /** Request validation, executed in the main process for every call. */
@@ -194,7 +197,9 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.routesCreateVersion]: z.object({ fromId: id }).strict(),
   [IPC_CHANNELS.routesActivate]: z.object({ id }).strict(),
   [IPC_CHANNELS.routesDeleteDraft]: z.object({ id }).strict(),
-  [IPC_CHANNELS.routesExport]: z.object({ id }).strict()
+  [IPC_CHANNELS.routesExport]: z.object({ id }).strict(),
+  [IPC_CHANNELS.coverageGet]: coverageQuerySchema,
+  [IPC_CHANNELS.coverageExport]: coverageQuerySchema
 } satisfies Record<IpcChannel, z.ZodType>
 
 export interface IpcContract {
@@ -264,6 +269,10 @@ export interface IpcContract {
   [IPC_CHANNELS.routesDeleteDraft]: { request: { id: number }; response: { backupFileName: string } }
   /** Shows a Save dialog and writes the journey plan to an Excel file. */
   [IPC_CHANNELS.routesExport]: { request: { id: number }; response: SaveFileResult }
+  /** Read-only coverage report: where each outlet in scope stands, by territory, area, type and class. */
+  [IPC_CHANNELS.coverageGet]: { request: z.input<typeof coverageQuerySchema>; response: CoverageReport }
+  /** Shows a Save dialog and writes the coverage report (with every gap row) to an Excel file. rowCount = gap rows. */
+  [IPC_CHANNELS.coverageExport]: { request: z.input<typeof coverageQuerySchema>; response: SaveFileResult }
 }
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
@@ -354,5 +363,9 @@ export interface RtmApi {
     activate(id: number): Res<typeof IPC_CHANNELS.routesActivate>
     deleteDraft(id: number): Res<typeof IPC_CHANNELS.routesDeleteDraft>
     exportToExcel(id: number): Res<typeof IPC_CHANNELS.routesExport>
+  }
+  coverage: {
+    get(req: Req<typeof IPC_CHANNELS.coverageGet>): Res<typeof IPC_CHANNELS.coverageGet>
+    exportToExcel(req: Req<typeof IPC_CHANNELS.coverageExport>): Res<typeof IPC_CHANNELS.coverageExport>
   }
 }

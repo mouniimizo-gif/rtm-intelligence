@@ -49,6 +49,8 @@ import {
   updateRoutePlan
 } from '../db/repositories/routes'
 import { writeRouteWorkbook } from '../services/routes/excel'
+import { computeCoverage, getCoverageReport } from '../db/repositories/coverage'
+import { writeCoverageWorkbook } from '../services/coverage/excel'
 import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
 import { CustomerExcelService } from '../services/excel/service'
@@ -265,6 +267,19 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
       const filePath = await askSavePath(event, 'Export journey plan to Excel', `RTM-Journey-${safeCode}-v${detail.plan.version}-${stamp()}.xlsx`)
       if (!filePath) return cancelled
       return { cancelled: false, filePath, rowCount: await writeRouteWorkbook(detail, filePath) }
+    },
+    isTrustedSender
+  )
+
+  // ---- coverage analytics (read-only) ----
+  registerHandler(IPC_CHANNELS.coverageGet, (req) => getCoverageReport(db, req.includeProspects), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.coverageExport,
+    async (req, event) => {
+      const filePath = await askSavePath(event, 'Export coverage report to Excel', `RTM-Coverage-${stamp()}.xlsx`)
+      if (!filePath) return cancelled
+      // Computed after the dialog closes, so the file reflects the data at the moment of saving.
+      return { cancelled: false, filePath, rowCount: await writeCoverageWorkbook(computeCoverage(db, req.includeProspects), filePath) }
     },
     isTrustedSender
   )

@@ -94,7 +94,8 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       activate: vi.fn(),
       deleteDraft: vi.fn(),
       exportToExcel: vi.fn()
-    }
+    },
+    coverage: { get: vi.fn(), exportToExcel: vi.fn() }
   }
   Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
   return api

@@ -1,5 +1,5 @@
 import type { FeatureCollection, MultiPolygon, Polygon } from 'geojson'
-import type { Classification, CustomerStatus, PlanStatus } from './constants'
+import type { Classification, CoverageDimension, CoverageStage, CustomerStatus, PlanStatus } from './constants'
 import type { RouteSettings } from './routeSchema'
 
 export interface AppInfo {
@@ -530,4 +530,65 @@ export interface RouteActivationResult {
   /** Journey plans archived by this activation (previous active plan of the salesman). */
   archivedIds: number[]
   backupFileName: string
+}
+
+// ---------------------------------------------------------------- coverage analytics
+
+/** Coverage figures for one group of outlets (or all of them). */
+export interface CoverageFigures {
+  /** Outlets in scope: status active (+ prospect when included). Closed and inactive are never in scope. */
+  outlets: number
+  withCoordinates: number
+  /** With an open assignment to a territory of the active territory plan. */
+  assigned: number
+  /** With at least one visit in the active journey plan of their territory. */
+  covered: number
+  /** Planned visits per 4-week cycle (covered outlets only). */
+  visitsPerCycle: number
+  classA: number
+  classACovered: number
+  /** Sum of potential scores (0–100) of outlets that have one. */
+  potentialTotal: number
+  potentialCovered: number
+  /** Outlets without a potential score. */
+  unscored: number
+}
+
+export interface CoverageRow extends CoverageFigures {
+  key: string
+  label: string
+  /** Salesman for a territory, governorate for a district. */
+  detail: string | null
+}
+
+export interface CoverageGap {
+  customerId: number
+  code: string
+  name: string
+  typeName: string
+  classification: Classification | null
+  potential: number | null
+  status: CustomerStatus
+  governorate: string | null
+  district: string | null
+  /** The outlet's territory (assigned) or the territories that contain it (overlap / not yet assigned). */
+  territoryCodes: string[]
+  ownerName: string | null
+  stage: Exclude<CoverageStage, 'covered'>
+}
+
+export interface CoverageReport {
+  generatedAt: string
+  includeProspects: boolean
+  territoryPlan: { id: number; name: string; version: number } | null
+  territoryCount: number
+  /** Territories of the active plan that have an active journey plan. */
+  territoriesWithJourneyPlan: number
+  totals: CoverageFigures
+  stages: Record<CoverageStage, number>
+  dimensions: Record<CoverageDimension, CoverageRow[]>
+  /** Uncovered outlets, highest potential first (class A before B, C, none on ties). */
+  gaps: CoverageGap[]
+  /** True when the gap list was cut at COVERAGE_LIMITS.maxGaps (the Excel export has all of them). */
+  gapsTruncated: boolean
 }

@@ -207,6 +207,27 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
 - **Map:** plain Leaflet (canvas renderer): territory outline, all plan customers faint, the
   selected day's stops as numbered DOM markers (tens per day) with a dashed straight-line path.
 
+## Coverage Analytics
+
+- **Read-only.** `coverage:get` / `coverage:export` read customers, the active territory plan, its
+  open assignments and the active journey plans; nothing is written. No schema change.
+- **Repository** (`src/main/db/repositories/coverage.ts`) loads the data in a handful of queries.
+  For outlets with coordinates but no open assignment it runs the territory engine's
+  `placePoints` (Turf) against the active plan's shapes, to tell *outside*, *overlap* and
+  *inside but not yet assigned* apart.
+- **Engine** (`src/main/services/coverage/engine.ts`, pure): one stage per outlet — the first of
+  `no_coordinates`, `no_territory_plan`, `outside`, `overlap`, `pending_assignment`,
+  `no_journey_plan`, `not_in_journey_plan`, `covered` (`COVERAGE_STAGES` in `constants.ts`) —
+  and figures (outlets, coordinates, assigned, covered, visits per cycle, class A, potential)
+  added up for the totals and for each breakdown: territory (every territory of the plan is
+  listed, plus *Not assigned*), governorate, district (within governorate), customer type, class.
+- **Gaps** are sorted by potential (highest first), then class, then code. The screen gets at
+  most `COVERAGE_LIMITS.maxGaps` rows (`gapsTruncated` flag); the Excel export recomputes after
+  the Save dialog closes and writes all of them (temp file + rename).
+- **UI** (`pages/CoveragePage.tsx`): KPI tiles, stage list (click filters the gap list), breakdown
+  table with sorting (`lib/coverageLogic.ts`), gap list (200 rows drawn, search folds Arabic
+  letter variants). No demo data: an empty database shows an empty state.
+
 ## Maps, geocoding and routing (honesty rules)
 
 - The tile provider is a setting (Geographic Explorer → Map background). The default public
