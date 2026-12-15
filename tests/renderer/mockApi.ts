@@ -72,6 +72,7 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       importFile: vi.fn(),
       remove: vi.fn()
     },
+    allocation: { info: vi.fn(), generate: vi.fn() },
     plans: {
       list: vi.fn(async () => ({ ok: true as const, data: [] })),
       get: vi.fn(),

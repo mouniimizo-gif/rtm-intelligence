@@ -67,6 +67,25 @@ export const TERRITORY_LIMITS = {
   planName: 80
 } as const
 
+/** Auto Allocation limits. */
+export const ALLOCATION_LIMITS = {
+  minTerritories: 2,
+  maxTerritories: 200,
+  /** Allowed deviation from the average load, in percent. */
+  minTolerancePct: 2,
+  maxTolerancePct: 25,
+  defaultTolerancePct: 5
+} as const
+
+export const ALLOCATION_BALANCE = ['workload', 'outlets', 'potential'] as const
+export type AllocationBalance = (typeof ALLOCATION_BALANCE)[number]
+
+export const ALLOCATION_BALANCE_LABELS: Record<AllocationBalance, string> = {
+  workload: 'Visit workload (visits × minutes per 4-week cycle)',
+  outlets: 'Number of outlets',
+  potential: 'Total potential score'
+}
+
 /** Suggested territory colours, in the same order as the map's categorical palette. */
 export const TERRITORY_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const
 

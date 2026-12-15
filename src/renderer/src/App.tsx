@@ -23,6 +23,7 @@ export function App() {
           <Route path="/import-export" element={<ImportExportPage />} />
           <Route path="/geo-explorer" element={<GeoExplorerPage />} />
           <Route path="/territories" element={<TerritoriesPage />} />
+          <Route path="/auto-allocation" element={<TerritoriesPage openAutoAllocation />} />
           <Route path="/route-planning" element={<RoutePlanningPage />} />
           <Route path="/coverage" element={<CoveragePage />} />
           <Route path="/settings" element={<SettingsPage />} />

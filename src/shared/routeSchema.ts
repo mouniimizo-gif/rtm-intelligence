@@ -6,12 +6,14 @@ import { z } from 'zod'
 import { ROUTE_FREQUENCIES, ROUTE_LIMITS, WEEKDAYS } from './constants'
 import { cleanMultilineText, cleanText } from './text'
 
-const frequency = z
+/** Visits per 4-week cycle (one of ROUTE_FREQUENCIES). Also used by Auto Allocation. */
+export const routeFrequencySchema = z
   .number()
   .int()
   .refine((n) => (ROUTE_FREQUENCIES as readonly number[]).includes(n), 'Choose a frequency from the list')
 
-const minutes = z
+/** Minutes per visit. Also used by Auto Allocation. */
+export const visitMinutesSchema = z
   .number()
   .int('Whole minutes only')
   .min(1, 'At least 1 minute')
@@ -45,9 +47,9 @@ export const routeSettingsSchema = z
       .refine((d) => new Set(d).size === d.length, 'Each working day only once')
       .transform((d) => [...d].sort((a, b) => weekOrder(a) - weekOrder(b))),
     /** Visits per 4-week cycle, by customer class. */
-    frequency: z.object({ A: frequency, B: frequency, C: frequency, none: frequency }).strict(),
+    frequency: z.object({ A: routeFrequencySchema, B: routeFrequencySchema, C: routeFrequencySchema, none: routeFrequencySchema }).strict(),
     /** Minutes spent at the outlet per visit (travel not included), by class. */
-    visitMinutes: z.object({ A: minutes, B: minutes, C: minutes, none: minutes }).strict(),
+    visitMinutes: z.object({ A: visitMinutesSchema, B: visitMinutesSchema, C: visitMinutesSchema, none: visitMinutesSchema }).strict(),
     maxVisitsPerDay: z
       .number()
       .int('Whole number only')

@@ -6,7 +6,8 @@ const alias = { '@shared': resolve(__dirname, 'src/shared') }
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    // d3-delaunay (and its dependencies) are ES modules only: bundle them into the main process.
+    plugins: [externalizeDepsPlugin({ exclude: ['d3-delaunay', 'delaunator', 'robust-predicates'] })],
     resolve: { alias }
   },
   preload: {

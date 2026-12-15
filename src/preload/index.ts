@@ -73,6 +73,10 @@ const api: RtmApi = {
     analyze: (id) => invoke(IPC_CHANNELS.plansAnalyze, { id }),
     updateAssignments: (id) => invoke(IPC_CHANNELS.plansUpdateAssignments, { id })
   },
+  allocation: {
+    info: () => invoke(IPC_CHANNELS.allocationInfo),
+    generate: (req) => invoke(IPC_CHANNELS.allocationGenerate, req)
+  },
   territories: {
     create: (req) => invoke(IPC_CHANNELS.territoriesCreate, req),
     update: (req) => invoke(IPC_CHANNELS.territoriesUpdate, req),

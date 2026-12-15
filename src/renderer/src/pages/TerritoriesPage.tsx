@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, Archive, Check, CopyPlus, Crosshair, History, MousePointerClick, Pencil, PenTool, Plus, RefreshCw, Rocket, Trash2, WifiOff, X } from 'lucide-react'
+import { AlertTriangle, Archive, Check, CopyPlus, Crosshair, History, MousePointerClick, Pencil, PenTool, Plus, RefreshCw, Rocket, Trash2, Wand2, WifiOff, X } from 'lucide-react'
 import type { Feature, MultiPolygon, Polygon } from 'geojson'
 import type {
   AppSettings,
+  AutoAllocationResult,
   AssignmentHistoryEntry,
   BoundaryLayerInfo,
   Customer,
@@ -17,6 +18,7 @@ import type {
 import type { TerritoryAttributesInput } from '@shared/territorySchema'
 import { Modal } from '../components/Modal'
 import { TerritoryFormDialog } from '../components/territories/TerritoryFormDialog'
+import { AutoAllocationDialog } from '../components/territories/AutoAllocationDialog'
 import { TerritoryMap, type TerritoryMapMode } from '../components/territories/TerritoryMap'
 import type { MapBoundaryLayer } from '../components/map/MapView'
 import { formatNumber } from '../lib/format'
@@ -39,6 +41,7 @@ let lastPlanId: number | null = null
 
 type Dialog =
   | { kind: 'new-plan' }
+  | { kind: 'auto-allocate' }
   | { kind: 'new-territory'; geometry: TerritoryGeometry; intro: string }
   | { kind: 'edit-territory'; territory: Territory }
   | { kind: 'delete-territory'; territory: Territory }
@@ -57,7 +60,8 @@ function shortDate(iso: string | null): string {
   return iso ? new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'
 }
 
-export function TerritoriesPage() {
+/** `openAutoAllocation`: opened from the Auto Allocation menu item, so the allocation dialog starts open. */
+export function TerritoriesPage({ openAutoAllocation = false }: { openAutoAllocation?: boolean } = {}) {
   const [plans, setPlans] = useState<TerritoryPlanSummary[] | null>(null)
   const [planId, setPlanId] = useState<number | null>(lastPlanId)
   const [detail, setDetail] = useState<TerritoryPlanDetail | null>(null)
@@ -77,7 +81,7 @@ export function TerritoriesPage() {
   const [history, setHistory] = useState<AssignmentHistoryEntry[]>([])
   const [pinTarget, setPinTarget] = useState<string>('')
   const [pinReason, setPinReason] = useState('')
-  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [dialog, setDialog] = useState<Dialog | null>(openAutoAllocation ? { kind: 'auto-allocate' } : null)
   const [message, setMessage] = useState<Message | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -203,6 +207,15 @@ export function TerritoriesPage() {
     setPlanId(res.data.id)
     setMessage({ kind: 'success', text: `Created draft plan "${res.data.name}". Draw territories on the map, then activate the plan.` })
     return null
+  }
+
+  async function autoAllocated(result: AutoAllocationResult) {
+    await loadPlans()
+    setPlanId(result.plan.id)
+    setMessage({
+      kind: 'success',
+      text: `Auto Allocation created the draft "${result.plan.name}" with ${result.territories.length} territories. Review the shapes and salesmen, adjust them if needed, then activate the plan.`
+    })
   }
 
   async function createVersion() {
@@ -352,9 +365,13 @@ export function TerritoriesPage() {
           <h2>No territory plans yet</h2>
           <p>A plan is a set of territories drawn on the map. Plans are versioned: you edit a draft, then activate it.
             The previous plan is archived with its assignment history.</p>
-          <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'new-plan' })}><Plus size={15} aria-hidden="true" /> Create the first plan</button>
+          <div className="toolbar toolbar-center">
+            <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'new-plan' })}><Plus size={15} aria-hidden="true" /> Create the first plan</button>
+            <button type="button" className="button" onClick={() => setDialog({ kind: 'auto-allocate' })}><Wand2 size={15} aria-hidden="true" /> Auto allocate</button>
+          </div>
         </section>
         {dialog?.kind === 'new-plan' && <NewPlanDialog onClose={() => setDialog(null)} onSubmit={createPlan} />}
+        {dialog?.kind === 'auto-allocate' && <AutoAllocationDialog onClose={() => setDialog(null)} onCreated={(r) => void autoAllocated(r)} />}
       </div>
     )
   }
@@ -369,6 +386,7 @@ export function TerritoriesPage() {
         {plan && <span className={`chip chip-plan-${plan.status}`}>{STATUS_TEXT[plan.status]}</span>}
         <span className="toolbar-spacer" />
         <button type="button" className="button" onClick={() => setDialog({ kind: 'new-plan' })} disabled={mode !== 'view'}><Plus size={15} aria-hidden="true" /> New plan</button>
+        <button type="button" className="button" onClick={() => setDialog({ kind: 'auto-allocate' })} disabled={mode !== 'view'}><Wand2 size={15} aria-hidden="true" /> Auto allocate</button>
         {plan && <button type="button" className="button" onClick={() => void createVersion()} disabled={busy || mode !== 'view'}><CopyPlus size={15} aria-hidden="true" /> New version</button>}
         {plan && isDraft && <button type="button" className="button button-danger" onClick={() => setDialog({ kind: 'delete-plan' })} disabled={mode !== 'view'}><Trash2 size={15} aria-hidden="true" /> Delete draft</button>}
         {plan && isDraft && <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'activate' })} disabled={busy || mode !== 'view' || territories.length === 0}><Rocket size={15} aria-hidden="true" /> Activate plan</button>}
@@ -607,6 +625,7 @@ export function TerritoriesPage() {
       </div>
 
       {dialog?.kind === 'new-plan' && <NewPlanDialog onClose={() => setDialog(null)} onSubmit={createPlan} />}
+      {dialog?.kind === 'auto-allocate' && <AutoAllocationDialog onClose={() => setDialog(null)} onCreated={(r) => void autoAllocated(r)} />}
       {dialog?.kind === 'new-territory' && plan && (
         <TerritoryFormDialog title="New territory" planStatus={plan.status} intro={dialog.intro}
           initial={{ code: suggestCode(territories), name: '', ownerName: '', color: suggestColor(territories), notes: '' }}

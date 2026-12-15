@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { App } from '../../src/renderer/src/App'
 import { MODULES } from '../../src/renderer/src/lib/modules'
 import { installMockApi } from './mockApi'
+
+// Leaflet needs a real browser (covered by the end-to-end test).
+vi.mock('../../src/renderer/src/components/territories/TerritoryMap', () => ({ TerritoryMap: () => <div data-testid="map" /> }))
 
 describe('App shell', () => {
   it('lists all 9 modules in the sidebar', async () => {
@@ -21,14 +24,17 @@ describe('App shell', () => {
     window.location.hash = ''
     render(<App />)
     expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument()
-    expect(screen.getAllByText('Soon')).toHaveLength(MODULES.filter((m) => m.status === 'planned').length)
+    expect(screen.queryAllByText('Soon')).toHaveLength(MODULES.filter((m) => m.status === 'planned').length)
   })
 
-  it('shows the planned-features page for an unbuilt module', async () => {
-    installMockApi()
+  it('opens Territory Management with the Auto Allocation dialog from the Auto Allocation menu item', async () => {
+    const api = installMockApi()
+    const failed = async () => ({ ok: false as const, error: { code: 'INTERNAL_ERROR' as const, message: 'offline' } })
+    api.allocation.info = failed
+    api.settings.get = failed
     window.location.hash = '#/auto-allocation'
     render(<App />)
-    expect(await screen.findByText(/This module is planned/)).toBeInTheDocument()
-    expect(screen.getByText(/Balance by outlet count, potential or workload/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Auto Allocation' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Auto allocate territories' })).toBeInTheDocument()
   })
 })

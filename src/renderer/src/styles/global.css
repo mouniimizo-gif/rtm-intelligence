@@ -337,3 +337,9 @@ button { font: inherit; }
 .settings-links p { margin: 4px 0 8px; }
 @media (max-width: 1250px) { .settings-grid { grid-template-columns: 1fr; } }
 .settings-backups .data-table td:nth-child(2) { max-width: none; }
+
+/* ---- Auto Allocation ---- */
+.toolbar-center { justify-content: center; }
+.allocation-scope { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.allocation-result p { margin-top: 0; }
+.allocation-table { max-height: 360px; min-height: 0; margin-top: 12px; border: 1px solid var(--border); border-radius: 8px; }
