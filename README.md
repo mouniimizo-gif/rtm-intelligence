@@ -17,7 +17,8 @@ territories, beat planning, route planning and coverage analytics.
 | Excel Import / Export: template, preview, validation, duplicates, error report, export | ✅ Built |
 | Geographic Explorer: map of customers, clusters, colour by type/class/status, shared filters, details, boundary import, tile settings | ✅ Built |
 | Territory Management: draw / edit territories, salesman, colours, versioned plans (draft / active / archived), point-in-polygon assignment, overlaps, manual pins, assignment history | ✅ Built |
-| Auto Allocation, Beat Planning, Route Planning, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
+| Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order (straight-line), manual moves, versions, Excel export | ✅ Built |
+| Auto Allocation, Coverage Analytics, Settings & Backup UI | ⏳ Planned |
 
 ---
 
@@ -229,6 +230,47 @@ archived plans cannot be deleted; deleting a draft asks for confirmation and tak
 `pre-plan-delete` backup first. The Customers list, the Excel export and the Dashboard show the
 territory from the active plan.
 
+## Using Route Planning (journey plans)
+
+Sidebar → Execution → **Route Planning**. (Beat planning and route planning are one module.)
+
+A **journey plan** says which outlets one salesman visits on which day of a **4-week cycle**,
+and in what order. There is one journey plan per territory of the **active territory plan**;
+the territory's *salesman / owner* is the salesman. Activate a territory plan first.
+
+1. Pick a territory on the left, then **Create journey plan**. Choose the settings:
+   - **Working days** (default Saturday – Thursday). Each working day gets its own area of the
+     territory (a *beat*).
+   - **Visit frequency by class** – A, B, C and not classified: *weekly*, *every 2 weeks*,
+     *every 4 weeks*, *twice a week*, *3 times a week* or *not visited*. Defaults: A weekly,
+     B every 2 weeks, C and unclassified every 4 weeks.
+   - **Minutes per visit** by class, **max visits per day** and **visit time per day**
+     (time at outlets only – travel time is not estimated).
+   - Optional **start point** (home or depot, as `latitude, longitude`) and whether the way back
+     counts in the day's distance. Optionally include **prospects** (active outlets are always
+     planned; inactive and closed ones never).
+2. The plan is generated as a **draft**:
+   - the territory is split into one area per working day with about the same workload;
+   - weekly outlets are visited every week on their day; *every 2 weeks* outlets are split into
+     weeks 1 + 3 and 2 + 4, *every 4 weeks* outlets into weeks 1–4, so every week has about the
+     same work; *twice / 3 times a week* outlets get extra days spread over the week;
+   - each day's visits are put in a short order (nearest first, then improved).
+3. Check the **4-week calendar**: visits, minutes and **straight-line km** per day. Days over
+   the limits are red; a warning appears when the frequencies need more visits than the days
+   allow. Click a day to see its route on the map (numbered stops) and the ordered list.
+4. In a draft, click an outlet → **Move to another day** (all weeks; both days are re-ordered).
+   **Settings** → *Save and regenerate* or **Regenerate** rebuilds the whole draft (moves made by
+   hand are planned again).
+5. **Activate** makes the draft the salesman's journey plan (a `pre-route-activation` backup is
+   taken; the previous one is archived, never deleted). Active plans are fixed: use
+   **New version** to change one. **Export to Excel** gives one row per visit (week, day, order,
+   outlet, address, coordinates, km from the previous stop) for the field team.
+
+The page warns when outlets joined or left the territory since the plan was made. When a new
+territory plan is activated, the old journey plans are listed under *From replaced territory
+plans*; **New version** moves the plan (and its settings) to the same territory in the new
+territory plan.
+
 ## Where is my data?
 
 | What | Location |
@@ -244,6 +286,8 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - Before a boundary layer is removed, the app saves a `pre-boundary-remove` backup.
 - Before a territory plan is activated or a draft plan is deleted, the app saves a
   `pre-plan-activation` / `pre-plan-delete` backup.
+- Before a journey plan is activated or a draft journey plan is deleted, the app saves a
+  `pre-route-activation` / `pre-route-delete` backup.
 - Only one copy of the app can run at a time (protects the database).
 
 ## Important limitations (by design)
@@ -257,8 +301,9 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - **Excel:** only .xlsx files (not old .xls or .csv). In Excel use *Save As → Excel Workbook*.
 - **Territories:** assignment is by location only (point-in-polygon), not by road access or
   workload. Balanced automatic territories come with the Auto Allocation module.
-- **Routing:** distances are straight-line until a routing service is configured.
-  The app will not show road travel times without one.
+- **Routing:** journey plan distances are **straight-line** distances between outlets (labelled
+  as such everywhere, including the Excel export); they are shorter than road distances. The app
+  does not estimate travel time. Road distances will need a routing service (not built yet).
 
 ## Project structure
 

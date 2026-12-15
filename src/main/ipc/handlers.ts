@@ -35,6 +35,20 @@ import {
   updatePlan,
   updateTerritory
 } from '../db/repositories/territories'
+import {
+  activateRoutePlan,
+  assertRouteActivatable,
+  createRoutePlan,
+  createRouteVersion,
+  deleteDraftRoutePlan,
+  generateRoutePlan,
+  getRouteOverview,
+  getRoutePlan,
+  getRoutePlanDetail,
+  moveCustomerDay,
+  updateRoutePlan
+} from '../db/repositories/routes'
+import { writeRouteWorkbook } from '../services/routes/excel'
 import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
 import { CustomerExcelService } from '../services/excel/service'
@@ -214,4 +228,44 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
   registerHandler(IPC_CHANNELS.territoriesDelete, (req) => (deleteTerritory(db, req.id), null), isTrustedSender)
   registerHandler(IPC_CHANNELS.assignmentsPin, (req) => (pinCustomer(db, req), null), isTrustedSender)
   registerHandler(IPC_CHANNELS.assignmentsHistory, (req) => customerAssignmentHistory(db, req.customerId), isTrustedSender)
+
+  // ---- route planning (journey plans) ----
+  registerHandler(IPC_CHANNELS.routesOverview, () => getRouteOverview(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesGet, (req) => getRoutePlanDetail(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesCreate, (req) => createRoutePlan(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesUpdate, (req) => updateRoutePlan(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesGenerate, (req) => generateRoutePlan(db, req.id), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesMoveCustomer, (req) => moveCustomerDay(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesCreateVersion, (req) => createRouteVersion(db, req.fromId), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.routesActivate,
+    (req) => {
+      assertRouteActivatable(db, req.id) // clear error before taking a backup
+      const backup = createBackup(db, ctx.backupDir, 'pre-route-activation')
+      return { ...activateRoutePlan(db, req.id), backupFileName: backup.fileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.routesDeleteDraft,
+    (req) => {
+      const plan = getRoutePlan(db, req.id)
+      if (plan.status !== 'draft') throw new UserFacingError('CONFLICT', 'Only draft journey plans can be deleted.')
+      const backup = createBackup(db, ctx.backupDir, 'pre-route-delete')
+      deleteDraftRoutePlan(db, req.id)
+      return { backupFileName: backup.fileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.routesExport,
+    async (req, event) => {
+      const detail = getRoutePlanDetail(db, req.id)
+      const safeCode = detail.plan.territoryCode.replace(/[^A-Za-z0-9._-]/g, '_')
+      const filePath = await askSavePath(event, 'Export journey plan to Excel', `RTM-Journey-${safeCode}-v${detail.plan.version}-${stamp()}.xlsx`)
+      if (!filePath) return cancelled
+      return { cancelled: false, filePath, rowCount: await writeRouteWorkbook(detail, filePath) }
+    },
+    isTrustedSender
+  )
 }

@@ -4,7 +4,6 @@ import {
   Map,
   Hexagon,
   Wand2,
-  CalendarDays,
   Route,
   Radar,
   FileSpreadsheet,
@@ -54,14 +53,9 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Balance by outlet count, potential or workload', 'Suggestions saved as a draft plan for review', 'Side-by-side comparison with the active plan']
   },
   {
-    id: 'beat-planning', label: 'Beat Planning', path: '/beat-planning', icon: CalendarDays, group: 'Execution', status: 'planned',
-    summary: 'Build weekly visit beats per territory.',
-    plannedFeatures: ['Visit frequency by classification', 'Day-of-week beats', 'Workload balancing per Brand Ambassador']
-  },
-  {
-    id: 'route-planning', label: 'Route Planning', path: '/route-planning', icon: Route, group: 'Execution', status: 'planned',
-    summary: 'Order visits within a beat.',
-    plannedFeatures: ['Visit sequencing using straight-line distance', 'Road distance and travel time only when a routing service is configured']
+    id: 'route-planning', label: 'Route Planning', path: '/route-planning', icon: Route, group: 'Execution', status: 'available',
+    summary: 'Journey plans: which outlets each salesman visits on which day, and in what order.',
+    plannedFeatures: ['Visit frequency by classification', 'Day-of-week beats over a 4-week cycle', 'Workload balancing per salesman', 'Visit order using straight-line distance', 'Road distance and travel time only when a routing service is configured']
   },
   {
     id: 'coverage', label: 'Coverage Analytics', path: '/coverage', icon: Radar, group: 'Execution', status: 'planned',

@@ -86,6 +86,14 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
 | `trg_territories_updated_at` | `updated_at` on territory changes |
 | History triggers | Database-level safety net: active/archived plans, their territories and assignment rows cannot be deleted; active-plan shapes and codes cannot change; archived territories cannot change; a closed assignment row can never change and an open row can only be closed |
 
+### Schema v5 (Route Planning)
+
+| Change | Purpose |
+|---|---|
+| `route_plans` | Journey plans: territory, version (unique per territory), status `draft`/`active`/`archived` (unique partial index: one active per territory), `based_on_id`, settings JSON (working days, frequency and minutes by class, limits, start point), notes, timestamps |
+| `route_plan_visits` | One row per visit in the 4-week cycle: plan, customer, week 1–4, weekday 0–6 (0 = Sunday), sequence, `manual` (moved by a person) |
+| History triggers | Active/archived journey plans cannot be deleted; archived ones cannot change; active ones keep their settings, territory and version; visits change only in drafts |
+
 ### Migrations
 
 - Embedded in `src/main/db/migrations/index.ts`, applied in order at startup, one transaction each.
@@ -168,6 +176,37 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   `TerritoryAllocator` interface and `saveSuggestionAsDraft()`, which stores a suggestion as a new
   draft plan with `source = 'auto'`. Generated plans are reviewed and activated like any draft.
 
+## Route Planning (journey plans)
+
+- **Scope:** one journey plan per territory of the active territory plan; the territory owner is
+  the salesman. Eligible outlets: open assignment to the territory in the active plan, with
+  coordinates, status `active` (+ `prospect` if chosen). Settings are validated by one zod schema
+  (`src/shared/routeSchema.ts`) in the form and in IPC.
+- **Engine** (`src/main/services/routes/engine.ts`, pure functions): customers are projected to a
+  local km grid; a **sweep** around the centre (starting after the widest empty angle) cuts them
+  into one beat per working day by equal weekly load (minutes × visits per week), then up to 12
+  rounds of **capacity-limited nearest-centre** reassignment (regret order, capacity 106 %) make
+  the beats compact. Beats are ordered by angle so neighbouring areas fall on neighbouring days.
+  Inside a beat, *every 2 weeks* customers are split by load into two sweep halves (weeks 1+3 /
+  2+4) and *every 4 weeks* customers into four quarters, so weeks are balanced and compact.
+  2–3 visits a week add days spread evenly across the week. Each day is ordered **nearest
+  neighbour + 2-opt** (open path, or a loop back to the start point). Deterministic (ties by id).
+  3,000 customers generate in well under a second.
+- **Distances** are haversine (straight-line) km and are labelled as such everywhere. No travel
+  time is estimated. `routingServiceUrl` in settings is reported but not used yet.
+- **Versions** mirror territory plans: drafts are generated, regenerated and edited (move a
+  customer to another weekday for all weeks; both days are re-sequenced); activation (after a
+  `pre-route-activation` backup) archives the previous active plan of the territory and of the
+  territory it was copied from. *New version* copies visits for a live territory; for a plan whose
+  territory plan was replaced it targets the successor territory (`copied_from_id`) and generates
+  fresh with the same settings. New plans inherit the settings of the territory's latest plan.
+- **Staleness:** the detail reports `missing` (eligible, should be visited, not planned) and
+  `extra` (planned but no longer eligible) customers; null when the territory plan was replaced.
+- **Export:** ExcelJS in main, written to a temp file and renamed: *Journey plan* (one row per
+  visit with straight-line km from the previous stop), *Days* and *About* (settings + distance note).
+- **Map:** plain Leaflet (canvas renderer): territory outline, all plan customers faint, the
+  selected day's stops as numbered DOM markers (tens per day) with a dashed straight-line path.
+
 ## Maps, geocoding and routing (honesty rules)
 
 - The tile provider is a setting (Geographic Explorer → Map background). The default public
@@ -175,8 +214,8 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   shows a notice while it is used. The background can be switched off (fully offline).
 - No boundary dataset is bundled; users import one they are licensed to use.
 - No bulk geocoding against public servers. Coordinates come from your data (Excel import).
-- Route planning will use **straight-line** distances, labelled as such, until a routing
-  service URL is configured in settings.
+- Route planning uses **straight-line** distances, labelled as such. Road distances and travel
+  times need a routing service integration, which is not built yet.
 
 ## Dashboard demo data
 

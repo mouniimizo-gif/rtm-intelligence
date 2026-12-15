@@ -42,7 +42,17 @@ export const IPC_CHANNELS = {
   territoriesUpdate: 'territories:update',
   territoriesDelete: 'territories:delete',
   assignmentsPin: 'assignments:pin',
-  assignmentsHistory: 'assignments:history'
+  assignmentsHistory: 'assignments:history',
+  routesOverview: 'routes:overview',
+  routesGet: 'routes:get',
+  routesCreate: 'routes:create',
+  routesUpdate: 'routes:update',
+  routesGenerate: 'routes:generate',
+  routesMoveCustomer: 'routes:move-customer',
+  routesCreateVersion: 'routes:create-version',
+  routesActivate: 'routes:activate',
+  routesDeleteDraft: 'routes:delete-draft',
+  routesExport: 'routes:export'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

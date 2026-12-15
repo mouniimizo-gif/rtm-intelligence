@@ -69,3 +69,45 @@ export const TERRITORY_LIMITS = {
 
 /** Suggested territory colours, in the same order as the map's categorical palette. */
 export const TERRITORY_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const
+
+/** Days of the week as JavaScript numbers them (0 = Sunday). The working week in Egypt starts on Saturday. */
+export const WEEKDAYS = [
+  { day: 6, short: 'Sat', name: 'Saturday' },
+  { day: 0, short: 'Sun', name: 'Sunday' },
+  { day: 1, short: 'Mon', name: 'Monday' },
+  { day: 2, short: 'Tue', name: 'Tuesday' },
+  { day: 3, short: 'Wed', name: 'Wednesday' },
+  { day: 4, short: 'Thu', name: 'Thursday' },
+  { day: 5, short: 'Fri', name: 'Friday' }
+] as const
+
+/** Journey plans repeat every 4 weeks. */
+export const ROUTE_CYCLE_WEEKS = 4
+
+/**
+ * Allowed visit frequencies, as visits per 4-week cycle:
+ * 0 = not visited, 1 = every 4 weeks, 2 = every 2 weeks, 4 = weekly, 8 = twice a week, 12 = three times a week.
+ */
+export const ROUTE_FREQUENCIES = [0, 1, 2, 4, 8, 12] as const
+export type RouteFrequency = (typeof ROUTE_FREQUENCIES)[number]
+
+export const ROUTE_FREQUENCY_LABELS: Record<RouteFrequency, string> = {
+  0: 'Not visited',
+  1: 'Every 4 weeks',
+  2: 'Every 2 weeks',
+  4: 'Weekly',
+  8: 'Twice a week',
+  12: '3 times a week'
+}
+
+/** Route planning limits. */
+export const ROUTE_LIMITS = {
+  /** Most customers in one journey plan (one salesman). */
+  maxCustomers: 5000,
+  maxVisitsPerDay: 200,
+  maxVisitMinutes: 480,
+  minDayMinutes: 30,
+  maxDayMinutes: 1440,
+  notes: 1000,
+  startLabel: 60
+} as const

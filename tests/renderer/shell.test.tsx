@@ -5,11 +5,11 @@ import { MODULES } from '../../src/renderer/src/lib/modules'
 import { installMockApi } from './mockApi'
 
 describe('App shell', () => {
-  it('lists all 10 planned modules in the sidebar', async () => {
+  it('lists all 9 modules in the sidebar', async () => {
     installMockApi()
     render(<App />)
     const nav = screen.getByRole('navigation')
-    expect(MODULES).toHaveLength(10)
+    expect(MODULES).toHaveLength(9)
     for (const m of MODULES) {
       expect(within(nav).getByText(m.label)).toBeInTheDocument()
     }
@@ -26,9 +26,9 @@ describe('App shell', () => {
 
   it('shows the planned-features page for an unbuilt module', async () => {
     installMockApi()
-    window.location.hash = '#/beat-planning'
+    window.location.hash = '#/coverage'
     render(<App />)
     expect(await screen.findByText(/This module is planned/)).toBeInTheDocument()
-    expect(screen.getByText(/Visit frequency by classification/)).toBeInTheDocument()
+    expect(screen.getByText(/Coverage by governorate, district and territory/)).toBeInTheDocument()
   })
 })
