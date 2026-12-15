@@ -83,14 +83,15 @@ export function AutoAllocationDialog({ onClose, onCreated }: Props) {
             {(r.pinsKept > 0 || r.pinsDropped > 0) && (
               <li>{formatNumber(r.pinsKept)} key-account pin{r.pinsKept === 1 ? '' : 's'} kept{r.pinsDropped > 0 ? `, ${formatNumber(r.pinsDropped)} not carried over (their territory has no successor, or the outlet is closed / has no coordinates)` : ''}.</li>
             )}
-            <li className="muted">Distances are straight-line km from each territory’s centre, not road distances or travel times.</li>
+            <li className="muted">All km are straight-line estimates, not road distances or travel times. <em>Est. km / 4 weeks</em> = visits × distance to the nearest other outlet; <em>Avg / Max km</em> = distance from the territory’s centre.</li>
           </ul>
           <div className="table-scroll allocation-table">
             <table className="data-table">
               <thead>
                 <tr>
                   <th>Code</th><th>Salesman</th><th className="num">Outlets</th><th className="num">{LOAD_HEADING[r.balanceBy]}</th>
-                  <th className="num">vs average</th><th className="num">Avg km</th><th className="num">Max km</th><th>Most outlets from</th>
+                  <th className="num">vs average</th>{r.balanceBy !== 'distance' && <th className="num">Est. km / 4 weeks</th>}
+                  <th className="num">Avg km</th><th className="num">Max km</th><th>Most outlets from</th>
                 </tr>
               </thead>
               <tbody>
@@ -101,6 +102,7 @@ export function AutoAllocationDialog({ onClose, onCreated }: Props) {
                     <td className="num">{formatNumber(t.outlets)}</td>
                     <td className="num">{formatLoad(r.balanceBy, t.load)}</td>
                     <td className="num">{formatDeviation(t.deviationPct)}</td>
+                    {r.balanceBy !== 'distance' && <td className="num">{formatLoad('distance', t.travelKm)}</td>}
                     <td className="num">{t.meanKm.toFixed(1)}</td>
                     <td className="num">{t.maxKm.toFixed(1)}</td>
                     <td>{t.takenOverFrom ?? <span className="muted">—</span>}</td>
@@ -156,6 +158,9 @@ export function AutoAllocationDialog({ onClose, onCreated }: Props) {
             onChange={(e) => setForm((f) => ({ ...f, balanceBy: e.target.value as Form['balanceBy'] }))}>
             {ALLOCATION_BALANCE.map((b) => <option key={b} value={b}>{ALLOCATION_BALANCE_LABELS[b]}</option>)}
           </select>
+          {form.balanceBy === 'distance' && (
+            <span className="field-hint">Each salesman drives about the same straight-line km between outlets per 4 weeks (visits × distance to the nearest outlet). Rural territories get fewer outlets. Not road km.</span>
+          )}
           {form.balanceBy === 'potential' && info && info.withPotential < info.outlets && (
             <span className="field-hint">{formatNumber(info.outlets - info.withPotential)} outlets have no potential score and count as 0.</span>
           )}
@@ -167,10 +172,10 @@ export function AutoAllocationDialog({ onClose, onCreated }: Props) {
           <span className="field-hint">Smaller = more even, but shapes can get less compact.</span>
         </div>
 
-        {form.balanceBy === 'workload' && (
+        {(form.balanceBy === 'workload' || form.balanceBy === 'distance') && (
           <table className="data-table span-2 route-class-table">
             <thead>
-              <tr><th>Customers</th><th>Visit frequency</th><th>Minutes per visit</th></tr>
+              <tr><th>Customers</th><th>Visit frequency</th>{form.balanceBy === 'workload' && <th>Minutes per visit</th>}</tr>
             </thead>
             <tbody>
               {CLASSES.map((c) => (
@@ -182,10 +187,12 @@ export function AutoAllocationDialog({ onClose, onCreated }: Props) {
                       {ROUTE_FREQUENCIES.map((x) => <option key={x} value={x}>{frequencyLabel(x)}</option>)}
                     </select>
                   </td>
-                  <td>
-                    <input className="input" type="number" min={1} max={480} aria-label={`Minutes per visit ${c.label}`} value={form.visitMinutes[c.key]} disabled={disabled}
-                      onChange={(e) => setForm((f) => ({ ...f, visitMinutes: { ...f.visitMinutes, [c.key]: Math.round(Number(e.target.value)) } }))} />
-                  </td>
+                  {form.balanceBy === 'workload' && (
+                    <td>
+                      <input className="input" type="number" min={1} max={480} aria-label={`Minutes per visit ${c.label}`} value={form.visitMinutes[c.key]} disabled={disabled}
+                        onChange={(e) => setForm((f) => ({ ...f, visitMinutes: { ...f.visitMinutes, [c.key]: Math.round(Number(e.target.value)) } }))} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

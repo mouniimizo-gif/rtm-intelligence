@@ -4,11 +4,13 @@ import { formatNumber } from './format'
 /** How the balanced figure is shown: workload in hours per 4-week cycle, otherwise a count/sum. */
 export function formatLoad(balanceBy: AllocationBalance, value: number): string {
   if (balanceBy === 'workload') return `${formatNumber(Math.round((value / 60) * 10) / 10)} h`
+  if (balanceBy === 'distance') return `${formatNumber(Math.round(value))} km`
   return formatNumber(Math.round(value))
 }
 
 export const LOAD_HEADING: Record<AllocationBalance, string> = {
   workload: 'Visit hours / 4 weeks',
+  distance: 'Est. km / 4 weeks',
   outlets: 'Outlets counted',
   potential: 'Potential'
 }

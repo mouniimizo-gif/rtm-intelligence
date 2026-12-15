@@ -13,7 +13,9 @@ import type { AutoAllocationSettings } from '@shared/allocationSchema'
 import { classKey, DEFAULT_ROUTE_SETTINGS, routeSettingsSchema } from '@shared/routeSchema'
 import { createPlan, createTerritory, getPlan, listTerritories } from '../../db/repositories/territories'
 import { UserFacingError } from '../../errors'
+import { Delaunay } from 'd3-delaunay'
 import { AllocationInputError, autoAllocate, type AllocationPoint } from './autoAllocate'
+import { haversineKm } from '../routes/engine'
 
 export interface AllocationCustomer {
   id: number
@@ -144,13 +146,51 @@ export function getAllocationInfo(db: Database.Database): AllocationInfo {
   }
 }
 
+/**
+ * Straight-line km to the nearest OTHER outlet location, shared by the outlets at the same spot
+ * (one stop serves them all). Visits × this figure, added up over a territory, estimates the km
+ * driven between outlets per cycle (a short route is roughly the sum of nearest-neighbour hops).
+ */
+export function travelShareKm(customers: { id: number; lat: number; lng: number }[]): Map<number, number> {
+  const sites = new Map<string, { lat: number; lng: number; ids: number[] }>()
+  for (const c of customers) {
+    const key = `${c.lat},${c.lng}`
+    const site = sites.get(key)
+    if (site) site.ids.push(c.id)
+    else sites.set(key, { lat: c.lat, lng: c.lng, ids: [c.id] })
+  }
+  const list = [...sites.values()]
+  const out = new Map<number, number>()
+  if (list.length < 2) {
+    for (const c of customers) out.set(c.id, 0)
+    return out
+  }
+  const kx = Math.cos((list[0].lat * Math.PI) / 180)
+  const delaunay = Delaunay.from(list, (s) => s.lng * kx, (s) => s.lat)
+  list.forEach((site, i) => {
+    // The nearest neighbour is always a Delaunay neighbour.
+    let best = Infinity
+    for (const j of delaunay.neighbors(i)) best = Math.min(best, haversineKm(site, list[j]))
+    if (!Number.isFinite(best)) {
+      for (let j = 0; j < list.length; j++) if (j !== i) best = Math.min(best, haversineKm(site, list[j]))
+    }
+    for (const id of site.ids) out.set(id, best / site.ids.length)
+  })
+  return out
+}
+
 /** The figure balanced for one outlet. Inactive outlets (and prospects unless counted) weigh 0. */
-export function allocationLoad(c: Pick<ScopeCustomer, 'status' | 'classification' | 'potential'>, s: AutoAllocationSettings): number {
+export function allocationLoad(
+  c: Pick<ScopeCustomer, 'status' | 'classification' | 'potential'>,
+  s: AutoAllocationSettings,
+  travelKm = 0
+): number {
   const counted = c.status === 'active' || (c.status === 'prospect' && s.includeProspects)
   if (!counted) return 0
   if (s.balanceBy === 'outlets') return 1
   if (s.balanceBy === 'potential') return Math.max(0, c.potential ?? 0)
   const k = classKey(c.classification)
+  if (s.balanceBy === 'distance') return s.frequency[k] * travelKm
   return s.frequency[k] * s.visitMinutes[k]
 }
 
@@ -171,10 +211,13 @@ export function generateAutoPlan(db: Database.Database, s: AutoAllocationSetting
   if (customers.length === 0) {
     throw new UserFacingError('VALIDATION_ERROR', 'No outlets with coordinates to allocate. Import customers with latitude/longitude first.')
   }
+  const share = travelShareKm(customers)
   const loadOf = new Map<number, number>()
+  const kmOf = new Map<number, number>()
   const points: AllocationPoint[] = customers.map((c) => {
-    const load = allocationLoad(c, s)
+    const load = allocationLoad(c, s, share.get(c.id) ?? 0)
     loadOf.set(c.id, load)
+    kmOf.set(c.id, allocationLoad(c, { ...s, balanceBy: 'distance' }, share.get(c.id) ?? 0))
     return { id: c.id, lat: c.lat, lng: c.lng, load }
   })
 
@@ -220,7 +263,7 @@ export function generateAutoPlan(db: Database.Database, s: AutoAllocationSetting
   }
 
   const width = Math.max(2, String(result.clusters.length).length)
-  const balanceText = { workload: 'visit workload', outlets: 'outlet count', potential: 'potential' }[s.balanceBy]
+  const balanceText = { workload: 'visit workload', distance: 'estimated straight-line travel km', outlets: 'outlet count', potential: 'potential' }[s.balanceBy]
   const notes =
     `Auto Allocation: ${result.clusters.length} territories from ${customers.length.toLocaleString('en-US')} outlets, ` +
     `balanced by ${balanceText} (±${s.tolerancePct} %)` +
@@ -268,9 +311,11 @@ export function generateAutoPlan(db: Database.Database, s: AutoAllocationSetting
   // Figures after pins (a pinned outlet counts in the territory it is pinned to).
   const outlets = new Array<number>(created.length).fill(0)
   const loads = new Array<number>(created.length).fill(0)
+  const travel = new Array<number>(created.length).fill(0)
   for (const [id, cluster] of finalCluster) {
     outlets[cluster]++
     loads[cluster] += loadOf.get(id) ?? 0
+    travel[cluster] += kmOf.get(id) ?? 0
   }
   const target = result.targetLoad
   const territories: AllocatedTerritorySummary[] = created.map((t, i) => {
@@ -283,6 +328,7 @@ export function generateAutoPlan(db: Database.Database, s: AutoAllocationSetting
       outlets: outlets[i],
       load: loads[i],
       deviationPct: target > 0 ? ((loads[i] - target) / target) * 100 : 0,
+      travelKm: travel[i],
       meanKm: result.clusters[i].meanKm,
       maxKm: result.clusters[i].maxKm,
       takenOverFrom: prev ? `${prev.code} – ${prev.name}` : null

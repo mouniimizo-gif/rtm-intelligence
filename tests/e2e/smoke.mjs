@@ -350,6 +350,10 @@ try {
   check(autoAnalysis?.ok && autoAnalysis.data.unassigned === 0 && autoAnalysis.data.overlaps.length === 0 && autoAnalysis.data.territories.every((t) => t.customers > 0),
     'every outlet falls inside exactly one auto-allocated territory')
   await page.screenshot({ path: path.join(root, 'test-results', 'auto-allocation-draft.png') })
+  const byKm = await page.evaluate(() => window.rtm.allocation.generate({ planName: 'E2E auto km', territoryCount: 2, balanceBy: 'distance', tolerancePct: 10, includeProspects: false,
+    frequency: { A: 4, B: 2, C: 1, none: 1 }, visitMinutes: { A: 30, B: 20, C: 15, none: 15 }, keepFromActivePlan: false }))
+  check(byKm.ok && byKm.data.territories.length === 2 && byKm.data.territories.every((t) => t.travelKm > 0 && t.load === t.travelKm),
+    'auto allocation balances estimated straight-line travel km')
 
   await page.click('nav >> text=Dashboard')
   await page.waitForSelector(`text=${drawnOk ? 2 : 1} territories`)

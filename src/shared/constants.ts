@@ -77,11 +77,12 @@ export const ALLOCATION_LIMITS = {
   defaultTolerancePct: 5
 } as const
 
-export const ALLOCATION_BALANCE = ['workload', 'outlets', 'potential'] as const
+export const ALLOCATION_BALANCE = ['workload', 'distance', 'outlets', 'potential'] as const
 export type AllocationBalance = (typeof ALLOCATION_BALANCE)[number]
 
 export const ALLOCATION_BALANCE_LABELS: Record<AllocationBalance, string> = {
   workload: 'Visit workload (visits × minutes per 4-week cycle)',
+  distance: 'Travel distance (estimated straight-line km per 4-week cycle)',
   outlets: 'Number of outlets',
   potential: 'Total potential score'
 }

@@ -440,6 +440,11 @@ export interface AllocatedTerritorySummary {
   load: number
   /** Deviation from the average load, percent (+ heavier, − lighter). */
   deviationPct: number
+  /**
+   * Estimated straight-line km driven between outlets per 4-week cycle (visits × distance to the
+   * nearest other outlet location). Not a road distance.
+   */
+  travelKm: number
   /** Straight-line km from the territory centre: average and largest. */
   meanKm: number
   maxKm: number
@@ -449,7 +454,7 @@ export interface AllocatedTerritorySummary {
 
 export interface AutoAllocationResult {
   plan: TerritoryPlanSummary
-  balanceBy: 'workload' | 'outlets' | 'potential'
+  balanceBy: 'workload' | 'distance' | 'outlets' | 'potential'
   totalLoad: number
   targetLoad: number
   /** Largest deviation from the average, percent. */

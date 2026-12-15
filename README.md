@@ -241,6 +241,9 @@ Auto Allocation draws the territories for you. Open **Auto Allocation** in the s
 2. Choose what to **balance**:
    - *Visit workload* (recommended): visits per 4-week cycle × minutes per visit, by class
      (A/B/C/not classified). The values of your latest journey plan are suggested.
+   - *Travel distance*: each salesman drives about the same **estimated straight-line km**
+     between outlets per 4 weeks (visits by class × distance to the nearest other outlet).
+     Territories in sparse areas get fewer outlets than city ones. It is an estimate, not road km.
    - *Number of outlets*, or *Total potential score*.
    Active outlets always count; prospects only if you tick the box; inactive outlets are placed
    in a territory but do not count. The *allowed difference* (default ±5 %) sets how even the
@@ -249,7 +252,7 @@ Auto Allocation draws the territories for you. Open **Auto Allocation** in the s
    each new territory takes the salesman of the current territory it shares the most outlets
    with, and the manual pins of that territory move with it.
 4. Click **Create draft plan**. A table shows each territory's outlets, workload, difference from
-   the average and straight-line spread (average and largest km from its centre).
+   the average, estimated straight-line km per 4 weeks and straight-line spread (average and largest km from its centre).
 
 The result is a **new draft plan** (marked *auto*). Nothing else changes: the active plan and
 your other drafts are not touched, and nothing is activated. Review it on the map, adjust shapes,

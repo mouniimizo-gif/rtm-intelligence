@@ -18,8 +18,8 @@ const PLAN: TerritoryPlanSummary = {
 const RESULT: AutoAllocationResult = {
   plan: PLAN, balanceBy: 'workload', totalLoad: 60000, targetLoad: 30000, maxDeviationPct: 2.5, outlets: 1200, pinsKept: 3, pinsDropped: 1, durationMs: 420,
   territories: [
-    { territoryId: 21, code: 'T01', name: 'Territory 01', ownerName: 'Ahmed', outlets: 610, load: 30750, deviationPct: 2.5, meanKm: 3.2, maxKm: 8.9, takenOverFrom: 'W – West' },
-    { territoryId: 22, code: 'T02', name: 'Territory 02', ownerName: null, outlets: 590, load: 29250, deviationPct: -2.5, meanKm: 2.8, maxKm: 7.1, takenOverFrom: null }
+    { territoryId: 21, code: 'T01', name: 'Territory 01', ownerName: 'Ahmed', outlets: 610, load: 30750, deviationPct: 2.5, travelKm: 412.4, meanKm: 3.2, maxKm: 8.9, takenOverFrom: 'W – West' },
+    { territoryId: 22, code: 'T02', name: 'Territory 02', ownerName: null, outlets: 590, load: 29250, deviationPct: -2.5, travelKm: 388, meanKm: 2.8, maxKm: 7.1, takenOverFrom: null }
   ]
 }
 
@@ -50,6 +50,18 @@ describe('Auto Allocation dialog', () => {
     expect(screen.getByText('−2.5%')).toBeTruthy()
     expect(screen.getByText(/3 key-account pins kept, 1 not carried over/)).toBeTruthy()
     expect(screen.getByText(/not road distances/)).toBeTruthy()
+    expect(screen.getByText('412 km')).toBeTruthy()
+  })
+
+  it('balances by travel distance: frequency by class only (no minutes)', async () => {
+    const api = installMockApi()
+    api.allocation.info = vi.fn(async () => ({ ok: true as const, data: INFO }))
+    render(<AutoAllocationDialog onClose={() => {}} onCreated={() => {}} />)
+    await screen.findByLabelText('Minutes per visit Class A')
+    fireEvent.change(screen.getByLabelText('Balance by'), { target: { value: 'distance' } })
+    expect(screen.getByText(/same straight-line km between outlets/)).toBeTruthy()
+    expect(screen.getByLabelText('Visit frequency Class A')).toBeTruthy()
+    expect(screen.queryByLabelText('Minutes per visit Class A')).toBeNull()
   })
 
   it('checks the settings before sending and shows errors from the app', async () => {
@@ -78,6 +90,7 @@ describe('Auto Allocation dialog', () => {
   it('formats loads, deviations and default names', () => {
     expect(formatLoad('workload', 750)).toBe('12.5 h')
     expect(formatLoad('outlets', 1234)).toBe('1,234')
+    expect(formatLoad('distance', 1234.6)).toBe('1,235 km')
     expect(formatDeviation(0.01)).toBe('±0.0%')
     expect(formatDeviation(-3.26)).toBe('−3.3%')
     expect(defaultAllocationName(new Date(2026, 11, 15, 9, 5))).toBe('Auto allocation 2026-12-15 09.05')

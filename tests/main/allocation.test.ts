@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Polygon } from 'geojson'
 import { activatePlan, analyzePlan, createPlan, createTerritory, listPlans, listTerritories, pinCustomer } from '../../src/main/db/repositories/territories'
-import { allocationLoad, generateAutoPlan, getAllocationInfo } from '../../src/main/services/territories/allocation'
+import { allocationLoad, generateAutoPlan, getAllocationInfo, travelShareKm } from '../../src/main/services/territories/allocation'
 import { autoAllocationSchema, DEFAULT_ALLOCATION_SETTINGS, type AutoAllocationSettings } from '../../src/shared/allocationSchema'
 import { ipcRequestSchemas, IPC_CHANNELS } from '../../src/shared/ipc-contract'
 import { freshDb, insertCustomer } from './helpers'
@@ -108,6 +108,36 @@ describe('Auto Allocation (database)', () => {
     const plain = generateAutoPlan(db, settings({ planName: 'Auto 3', keepFromActivePlan: false }))
     expect(plain.pinsKept).toBe(0)
     expect(plain.territories.every((t) => t.ownerName === null)).toBe(true)
+  })
+
+  it('balances estimated travel km: sparse areas get fewer outlets', () => {
+    const db = freshDb()
+    // Dense town: 80 outlets ~0.3 km apart. Rural spread: 20 outlets ~3 km apart.
+    for (let i = 0; i < 80; i++) insertCustomer(db, { code: `D${i}`, lat: 30 + (i % 10) * 0.003, lng: 31 + Math.floor(i / 10) * 0.003, classification: 'B' })
+    for (let i = 0; i < 20; i++) insertCustomer(db, { code: `R${i}`, lat: 30.5 + (i % 5) * 0.03, lng: 31.5 + Math.floor(i / 5) * 0.03, classification: 'B' })
+    const byOutlets = generateAutoPlan(db, settings({ planName: 'By outlets', balanceBy: 'outlets' }))
+    const byKm = generateAutoPlan(db, settings({ planName: 'By km', balanceBy: 'distance', tolerancePct: 10 }))
+    for (const t of byOutlets.territories) expect(Math.abs(t.outlets - 50)).toBeLessThanOrEqual(3)
+    const kms = byKm.territories.map((t) => t.travelKm)
+    expect(Math.max(...kms) / Math.min(...kms)).toBeLessThan(1.25)
+    for (const t of byKm.territories) expect(t.load).toBeCloseTo(t.travelKm, 6)
+    // The rural territory has far fewer outlets than the town one.
+    expect(Math.min(...byKm.territories.map((t) => t.outlets))).toBeLessThan(40)
+    expect(byKm.plan.notes).toContain('travel km')
+    // Every mode reports the estimate.
+    expect(byOutlets.territories.every((t) => t.travelKm > 0)).toBe(true)
+  })
+
+  it('shares travel km between outlets at the same spot', () => {
+    const km = travelShareKm([
+      { id: 1, lat: 30, lng: 31 },
+      { id: 2, lat: 30, lng: 31 },
+      { id: 3, lat: 30, lng: 31.01 }
+    ])
+    expect(km.get(1)).toBeCloseTo(km.get(3)! / 2, 6)
+    expect(km.get(3)).toBeGreaterThan(0.9)
+    expect(km.get(3)).toBeLessThan(1)
+    expect(allocationLoad({ status: 'active', classification: 'A', potential: null }, settings({ balanceBy: 'distance' }), 2)).toBe(8)
   })
 
   it('validates the IPC request', () => {

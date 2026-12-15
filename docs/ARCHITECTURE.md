@@ -184,7 +184,12 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   `saveSuggestionAsDraft`), so no backup is taken; nothing is activated or overwritten, and a
   duplicate plan name is refused.
 - **Scope** = territory-assignment scope: not closed, with coordinates. **Load** per outlet:
-  `outlets` = 1, `potential` = score, `workload` = visits per cycle × minutes by class. Only active
+  `outlets` = 1, `potential` = score, `workload` = visits per cycle × minutes by class,
+  `distance` = visits per cycle × the outlet's share of the straight-line km to the nearest other
+  outlet location (`travelShareKm`: Delaunay neighbours + haversine; outlets at one spot share it).
+  Summed over a territory this estimates the km driven between outlets per cycle (a short route ≈
+  the sum of nearest-neighbour hops), and it is additive, so the same engine balances it. Every
+  result reports this `travelKm` estimate per territory. Only active
   outlets (and prospects when chosen) count; the rest weigh 0 but are still placed.
 - **Engine** (`src/main/services/territories/autoAllocate.ts`, pure, deterministic): outlets at the
   same coordinates form one *site*; sites are projected to a local km grid (affine in lat/lng, so
