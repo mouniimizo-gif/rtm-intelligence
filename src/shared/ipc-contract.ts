@@ -25,6 +25,8 @@ import type {
   CustomerFacets,
   CustomerListResult,
   CustomerType,
+  DatabaseInfo,
+  PendingRestore,
   DashboardSummary,
   ImportBatch,
   ImportPreview,
@@ -42,7 +44,7 @@ import type {
   TerritoryPlanSummary
 } from './types'
 import { CUSTOMER_SORT_FIELDS } from './types'
-import { BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
+import { BACKUP_FILE_PATTERN, BOUNDARY_KINDS, CLASSIFICATIONS, CUSTOMER_STATUSES } from './constants'
 import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 import { planNameSchema, planNotesSchema, territoryAttributesSchema, territoryGeometrySchema } from './territorySchema'
 import { routeNotesSchema, routeSettingsSchema } from './routeSchema'
@@ -63,7 +65,8 @@ export const settingsUpdateSchema = z
   .object({
     tileProvider: tileProviderSchema,
     routingServiceUrl: z.url({ protocol: /^https?$/ }).nullable(),
-    basemapEnabled: z.boolean()
+    basemapEnabled: z.boolean(),
+    autoBackupDaily: z.boolean()
   })
   .partial()
   .strict()
@@ -169,6 +172,12 @@ export const ipcRequestSchemas = {
     .object({ label: z.string().trim().regex(/^[a-zA-Z0-9-]{0,30}$/, 'Letters, digits and dashes only').optional() })
     .strict(),
   [IPC_CHANNELS.backupList]: z.undefined(),
+  [IPC_CHANNELS.backupRestore]: z.object({ fileName: z.string().max(120).regex(BACKUP_FILE_PATTERN, 'Not a backup file name') }).strict(),
+  [IPC_CHANNELS.backupCancelRestore]: z.undefined(),
+  [IPC_CHANNELS.appRestart]: z.undefined(),
+  [IPC_CHANNELS.systemOpenFolder]: z.object({ folder: z.enum(['data', 'backups']) }).strict(),
+  [IPC_CHANNELS.databaseInfo]: z.undefined(),
+  [IPC_CHANNELS.databaseCheck]: z.undefined(),
   [IPC_CHANNELS.mapPoints]: mapPointsQuerySchema,
   [IPC_CHANNELS.boundariesList]: z.undefined(),
   [IPC_CHANNELS.boundariesGet]: z.object({ id }).strict(),
@@ -225,6 +234,17 @@ export interface IpcContract {
   [IPC_CHANNELS.settingsUpdate]: { request: z.infer<typeof settingsUpdateSchema>; response: AppSettings }
   [IPC_CHANNELS.backupCreate]: { request: { label?: string }; response: BackupInfo }
   [IPC_CHANNELS.backupList]: { request: undefined; response: BackupInfo[] }
+  /** Checks a backup, saves the current data as a `pre-restore` backup and restores at the next start. */
+  [IPC_CHANNELS.backupRestore]: { request: { fileName: string }; response: PendingRestore & { schemaVersion: number; customers: number } }
+  /** Cancels a restore that has not been applied yet (the pre-restore backup stays). */
+  [IPC_CHANNELS.backupCancelRestore]: { request: undefined; response: null }
+  /** Restarts the app (used to apply a restore). */
+  [IPC_CHANNELS.appRestart]: { request: undefined; response: null }
+  /** Opens the data or backups folder in File Explorer (main decides the path). */
+  [IPC_CHANNELS.systemOpenFolder]: { request: { folder: 'data' | 'backups' }; response: null }
+  [IPC_CHANNELS.databaseInfo]: { request: undefined; response: DatabaseInfo }
+  /** Full integrity + foreign-key check (read-only). */
+  [IPC_CHANNELS.databaseCheck]: { request: undefined; response: { ok: boolean; message: string } }
   [IPC_CHANNELS.mapPoints]: { request: z.input<typeof mapPointsQuerySchema>; response: MapPointsResult }
   [IPC_CHANNELS.boundariesList]: { request: undefined; response: BoundaryLayerInfo[] }
   [IPC_CHANNELS.boundariesGet]: { request: { id: number }; response: BoundaryLayerData }
@@ -321,6 +341,16 @@ export interface RtmApi {
   backup: {
     create(label?: string): Promise<IpcResult<BackupInfo>>
     list(): Promise<IpcResult<BackupInfo[]>>
+    restore(fileName: string): Res<typeof IPC_CHANNELS.backupRestore>
+    cancelRestore(): Res<typeof IPC_CHANNELS.backupCancelRestore>
+  }
+  system: {
+    restart(): Res<typeof IPC_CHANNELS.appRestart>
+    openFolder(folder: 'data' | 'backups'): Res<typeof IPC_CHANNELS.systemOpenFolder>
+  }
+  database: {
+    info(): Res<typeof IPC_CHANNELS.databaseInfo>
+    check(): Res<typeof IPC_CHANNELS.databaseCheck>
   }
   map: {
     points(filter: Req<typeof IPC_CHANNELS.mapPoints>): Res<typeof IPC_CHANNELS.mapPoints>

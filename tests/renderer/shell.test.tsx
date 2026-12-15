@@ -26,9 +26,9 @@ describe('App shell', () => {
 
   it('shows the planned-features page for an unbuilt module', async () => {
     installMockApi()
-    window.location.hash = '#/settings'
+    window.location.hash = '#/auto-allocation'
     render(<App />)
     expect(await screen.findByText(/This module is planned/)).toBeInTheDocument()
-    expect(screen.getByText(/Create and restore backups/)).toBeInTheDocument()
+    expect(screen.getByText(/Balance by outlet count, potential or workload/)).toBeInTheDocument()
   })
 })

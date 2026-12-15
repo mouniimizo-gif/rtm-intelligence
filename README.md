@@ -19,7 +19,8 @@ territories, beat planning, route planning and coverage analytics.
 | Territory Management: draw / edit territories, salesman, colours, versioned plans (draft / active / archived), point-in-polygon assignment, overlaps, manual pins, assignment history | ✅ Built |
 | Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order (straight-line), manual moves, versions, Excel export | ✅ Built |
 | Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
-| Auto Allocation, Settings & Backup UI | ⏳ Planned |
+| Settings & Backup: backup list, manual backups, safe restore, automatic daily backup, database information and check, customer types, map background | ✅ Built |
+| Auto Allocation | ⏳ Planned |
 
 ---
 
@@ -294,6 +295,28 @@ database, so you can open it as often as you like.
   saves a workbook with a *Summary*, one sheet per breakdown and a *Gaps* sheet with every
   uncovered outlet, its reason and what to do.
 
+## Using Settings & Backup
+
+Sidebar → System → **Settings & Backup**.
+
+- **Backups** lists every backup the app made (newest first), with the reason (manual, before an
+  Excel import, before activating a plan, automatic daily, …) and size. **Back up now** makes one,
+  with an optional label. **Open backups folder** opens it in File Explorer, so you can copy
+  backups to a USB drive or shared folder.
+- **Automatic daily backup** (on by default): when the app starts and the newest backup is more
+  than a day old, it saves an `auto-daily` backup. The app never deletes backups; delete old ones
+  yourself from the backups folder when you need the space.
+- **Restore**: click **Restore** on a backup, tick the confirmation and **Restore and restart**.
+  The app checks the backup first (database check, and that this app version can read it), saves
+  your current data as a **Before a restore** backup, then restarts and puts the backup in place
+  before the database opens. To undo a restore, restore the *Before a restore* backup. A restore
+  that is waiting can still be cancelled. If the app cannot restart itself, close and reopen it.
+  To restore a backup from another PC, copy its `rtm-backup-….db` file into the backups folder
+  first (keep the file name).
+- **Database**: location, size, version, record counts, **Check database** (full integrity
+  check) and **Open data folder**.
+- **Customer types** and **Map background** can also be changed here.
+
 ## Where is my data?
 
 | What | Location |
@@ -311,6 +334,9 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
   `pre-plan-activation` / `pre-plan-delete` backup.
 - Before a journey plan is activated or a draft journey plan is deleted, the app saves a
   `pre-route-activation` / `pre-route-delete` backup.
+- Before a restore, the app saves a `pre-restore` backup of the data being replaced.
+- Once a day (at start-up, if the newest backup is older than a day) the app saves an
+  `auto-daily` backup. Switch this off in Settings & Backup.
 - Only one copy of the app can run at a time (protects the database).
 
 ## Important limitations (by design)

@@ -60,7 +60,7 @@ const DETAIL = (p: RoutePlanSummary): RoutePlanDetail => ({
 
 function setup(plans: RoutePlanSummary[]) {
   const api = installMockApi()
-  api.settings.get = vi.fn(async () => ({ ok: true as const, data: { tileProvider: { name: 'x', url: 'https://t/{z}/{x}/{y}.png', attribution: 'x', maxZoom: 19 }, routingServiceUrl: null, basemapEnabled: false } }))
+  api.settings.get = vi.fn(async () => ({ ok: true as const, data: { tileProvider: { name: 'x', url: 'https://t/{z}/{x}/{y}.png', attribution: 'x', maxZoom: 19 }, routingServiceUrl: null, basemapEnabled: false, autoBackupDaily: true } }))
   api.routes.overview = vi.fn(async () => ({ ok: true as const, data: OVERVIEW(plans) }))
   api.routes.get = vi.fn(async (id: number) => ({ ok: true as const, data: DETAIL(plans.find((p) => p.id === id) ?? plans[0]) }))
   return api

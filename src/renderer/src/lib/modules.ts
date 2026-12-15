@@ -63,9 +63,9 @@ export const MODULES: AppModule[] = [
     plannedFeatures: ['Coverage by territory, governorate, district, customer type and class', 'Reason for every uncovered outlet', 'Potential covered vs. potential gap', 'Excel export of the full gap list']
   },
   {
-    id: 'settings', label: 'Settings & Backup', path: '/settings', icon: Settings, group: 'System', status: 'planned',
-    summary: 'Configure the app and protect your data.',
-    plannedFeatures: ['Customer types', 'Create and restore backups', 'Database information', 'Map tile provider (available now in Geographic Explorer › Map background)']
+    id: 'settings', label: 'Settings & Backup', path: '/settings', icon: Settings, group: 'System', status: 'available',
+    summary: 'Back up and restore your data, check the database, manage lists and the map background.',
+    plannedFeatures: ['Create and restore backups', 'Automatic daily backup', 'Database information and check', 'Customer types', 'Map background']
   }
 ]
 

@@ -3,6 +3,8 @@ import path from 'node:path'
 import type Database from 'better-sqlite3'
 import { APP_NAME } from '@shared/constants'
 import { bootstrapDatabase } from './db/bootstrap'
+import { getSettings } from './db/repositories/settings'
+import { applyPendingRestore, autoDailyBackup } from './services/restore'
 import { registerIpcHandlers } from './ipc/handlers'
 import { applySessionSecurity, createSenderCheck, hardenWindow, isTrustedUrl } from './security'
 import { pathToFileURL } from 'node:url'
@@ -61,14 +63,25 @@ if (!app.requestSingleInstanceLock()) {
     const backupDir = path.join(userData, 'backups')
 
     try {
+      // A restore chosen in Settings is applied here, before the database is opened.
+      const lastRestore = applyPendingRestore(dbPath, backupDir)
+      if (lastRestore && !lastRestore.ok) console.error('[restore]', lastRestore.message)
       const boot = bootstrapDatabase(dbPath, backupDir)
       db = boot.db
+      let autoBackup: string | null = null
+      try {
+        if (getSettings(db).autoBackupDaily) autoBackup = autoDailyBackup(db, backupDir)
+      } catch (err) {
+        console.error('[auto-backup]', err) // never stop the app for this
+      }
       registerIpcHandlers({
         db,
         dbPath,
         backupDir,
         schemaVersion: boot.schemaVersion,
         preMigrationBackup: boot.preMigrationBackup,
+        lastRestore,
+        autoBackup,
         isTrustedSender: createSenderCheck(isDev ? devServerUrl : undefined, rendererIndex)
       })
     } catch (err) {

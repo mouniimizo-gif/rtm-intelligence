@@ -1,10 +1,10 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { app, BrowserWindow, dialog, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, shell, type IpcMainInvokeEvent } from 'electron'
 import type Database from 'better-sqlite3'
 import { APP_NAME, BOUNDARY_LIMITS } from '@shared/constants'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
-import type { SaveFileResult } from '@shared/types'
+import type { RestoreOutcome, SaveFileResult } from '@shared/types'
 import { getDashboardSummary } from '../db/repositories/dashboard'
 import { createCustomerType, listCustomerTypes, updateCustomerType } from '../db/repositories/customerTypes'
 import {
@@ -53,6 +53,8 @@ import { computeCoverage, getCoverageReport } from '../db/repositories/coverage'
 import { writeCoverageWorkbook } from '../services/coverage/excel'
 import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
+import { cancelRestore, requestRestore } from '../services/restore'
+import { checkDatabase, getDatabaseInfo } from '../db/repositories/databaseInfo'
 import { CustomerExcelService } from '../services/excel/service'
 import { registerHandler, type SenderCheck } from './register'
 
@@ -62,6 +64,8 @@ export interface HandlerContext {
   backupDir: string
   schemaVersion: number
   preMigrationBackup: string | null
+  lastRestore: RestoreOutcome | null
+  autoBackup: string | null
   isTrustedSender: SenderCheck
 }
 
@@ -105,7 +109,9 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
       databasePath: ctx.dbPath,
       backupDirectory: ctx.backupDir,
       schemaVersion: ctx.schemaVersion,
-      lastMigrationBackup: ctx.preMigrationBackup
+      lastMigrationBackup: ctx.preMigrationBackup,
+      lastRestore: ctx.lastRestore,
+      autoBackup: ctx.autoBackup
     }),
     isTrustedSender
   )
@@ -167,6 +173,37 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
   registerHandler(IPC_CHANNELS.settingsUpdate, (patch) => updateSettings(db, patch), isTrustedSender)
   registerHandler(IPC_CHANNELS.backupCreate, (req) => createBackup(db, ctx.backupDir, req.label), isTrustedSender)
   registerHandler(IPC_CHANNELS.backupList, () => listBackups(ctx.backupDir), isTrustedSender)
+  registerHandler(IPC_CHANNELS.backupRestore, (req) => requestRestore(db, ctx.dbPath, ctx.backupDir, req.fileName), isTrustedSender)
+  registerHandler(IPC_CHANNELS.backupCancelRestore, () => (cancelRestore(ctx.dbPath), null), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.appRestart,
+    () => {
+      // Reply first, then restart: the database is closed cleanly on quit ('will-quit').
+      setTimeout(() => {
+        app.relaunch()
+        app.quit()
+      }, 200)
+      return null
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.systemOpenFolder,
+    async (req) => {
+      const folder = req.folder === 'data' ? path.dirname(ctx.dbPath) : ctx.backupDir
+      await fs.mkdir(folder, { recursive: true })
+      const error = await shell.openPath(folder)
+      if (error) throw new UserFacingError('NOT_FOUND', `Could not open the folder: ${error}`)
+      return null
+    },
+    isTrustedSender
+  )
+  registerHandler(
+    IPC_CHANNELS.databaseInfo,
+    () => getDatabaseInfo(db, { dbPath: ctx.dbPath, backupDir: ctx.backupDir, appVersion: app.getVersion(), electronVersion: process.versions.electron }),
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.databaseCheck, () => checkDatabase(db), isTrustedSender)
 
   registerHandler(IPC_CHANNELS.mapPoints, (filter) => getMapPoints(db, filter), isTrustedSender)
   registerHandler(IPC_CHANNELS.boundariesList, () => listBoundaryLayers(db), isTrustedSender)

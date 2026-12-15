@@ -228,6 +228,30 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   table with sorting (`lib/coverageLogic.ts`), gap list (200 rows drawn, search folds Arabic
   letter variants). No demo data: an empty database shows an empty state.
 
+## Settings & Backup
+
+- **Restore is two-step** (`src/main/services/restore.ts`). `backup:restore` (file name only,
+  matched against `BACKUP_FILE_PATTERN` and the backup folder listing — never a path from the
+  UI) opens the backup read-only, runs `quick_check`, requires `schema_migrations` + `customers`
+  and a schema version ≤ the app's, takes a `pre-restore` backup, and writes
+  `data/restore-pending.json` (temp file + rename). Nothing else changes while the app runs.
+- **At start-up**, `applyPendingRestore()` runs in `main/index.ts` **before**
+  `bootstrapDatabase()`: the note is removed first (used once), the backup is checked again,
+  copied to `rtm.db.restoring`, the old `-wal`/`-shm` files are removed (the database was closed
+  cleanly on quit and its data is in the pre-restore backup) and the copy is renamed over
+  `rtm.db`. Any failure leaves the database untouched and is reported. An older backup is then
+  migrated as usual (with a `pre-migration` backup). The outcome is in `app:get-info`
+  (`lastRestore`) and shown in Settings.
+- `app:restart` replies, then calls `app.relaunch()` + `app.quit()` (the database closes in
+  `will-quit`). `backup:cancel-restore` removes the note.
+- **Automatic daily backup** (`autoDailyBackup`): after bootstrap, when the `autoBackupDaily`
+  setting is on (default), the database has customers and the newest backup is older than 24 h.
+  Failures are logged and never stop the app. Backups are never deleted by the app.
+- `database:info` (size of db + WAL, schema version, record counts, backups, pending restore) and
+  `database:check` (`integrity_check` + `foreign_key_check`) are read-only.
+- `system:open-folder` takes only `'data' | 'backups'`; main resolves the path and calls
+  `shell.openPath`.
+
 ## Maps, geocoding and routing (honesty rules)
 
 - The tile provider is a setting (Geographic Explorer → Map background). The default public
