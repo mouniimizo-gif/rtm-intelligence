@@ -41,7 +41,17 @@ const api: RtmApi = {
   },
   backup: {
     create: (label) => invoke(IPC_CHANNELS.backupCreate, label ? { label } : {}),
-    list: () => invoke(IPC_CHANNELS.backupList)
+    list: () => invoke(IPC_CHANNELS.backupList),
+    restore: (fileName) => invoke(IPC_CHANNELS.backupRestore, { fileName }),
+    cancelRestore: () => invoke(IPC_CHANNELS.backupCancelRestore)
+  },
+  system: {
+    restart: () => invoke(IPC_CHANNELS.appRestart),
+    openFolder: (folder) => invoke(IPC_CHANNELS.systemOpenFolder, { folder })
+  },
+  database: {
+    info: () => invoke(IPC_CHANNELS.databaseInfo),
+    check: () => invoke(IPC_CHANNELS.databaseCheck)
   },
   map: {
     points: (filter) => invoke(IPC_CHANNELS.mapPoints, filter)

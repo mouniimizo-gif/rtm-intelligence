@@ -21,10 +21,11 @@ const check = (cond, msg) => {
   if (!cond) failures.push(msg)
 }
 
-const app = await electron.launch({
+const launch = () => electron.launch({
   args: [...extraArgs, `--user-data-dir=${userData}`, root],
   env: { ...process.env, ELECTRON_RENDERER_URL: '', NODE_ENV: 'production' }
 })
+let app = await launch()
 app.on('console', (m) => { if (m.type() === 'error') console.log('[main error]', m.text()) })
 
 try {
@@ -58,7 +59,7 @@ try {
 
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
-  await page.click('text=Settings & Backup')
+  await page.click('nav >> text=Auto Allocation')
   await page.waitForSelector('text=This module is planned')
   check(true, 'sidebar navigation works')
   await page.click('nav >> text=Coverage Analytics')
@@ -416,9 +417,56 @@ try {
   const backups2 = await page.evaluate(() => window.rtm.backup.list())
   check(backups2.ok && backups2.data.some((b) => b.fileName.includes('pre-boundary-remove')), 'backup taken before removing a boundary layer')
 
+  // ---- Settings & Backup: backup list, manual backup, database info, restore across a restart ----
+  await page.click('nav >> text=Settings & Backup')
+  await page.waitForSelector('[aria-label="Backups"] >> text=Before removing a boundary layer')
+  check(await page.isVisible('text=Schema v'), 'settings shows the backups and the database information')
+  await page.fill('#backup-label', 'e2e settings')
+  await page.click('button:has-text("Back up now")')
+  await page.waitForSelector('text=Backup saved: ')
+  const listed = await page.evaluate(() => window.rtm.backup.list())
+  const restorePoint = listed.ok ? listed.data.find((b) => b.fileName.endsWith('-e2e-settings.db')) : null
+  check(Boolean(restorePoint), 'a labelled backup is made from the settings page')
+  await page.click('button:has-text("Check database")')
+  await page.waitForSelector('text=passed the integrity and link checks')
+  check(true, 'database check passes')
+
+  // Change data after the backup, then restore it (the restart is stubbed; the app is relaunched below).
+  const extraType = await page.evaluate(() => window.rtm.customerTypes.create({ name: 'E2E after backup' }))
+  check(extraType.ok, 'data changed after the backup')
+  await app.evaluate(({ app: electronApp }) => {
+    globalThis.__e2eQuit = electronApp.quit
+    electronApp.relaunch = () => {}
+    electronApp.quit = () => {}
+  })
+  await page.click(`button[aria-label="Restore ${restorePoint?.fileName}"]`)
+  await page.click('[role=dialog] input[type=checkbox]')
+  await page.click('[role=dialog] button:has-text("Restore and restart")')
+  await page.waitForSelector('text=Restarting the app…')
+  const listedAfter = await page.evaluate(() => window.rtm.backup.list())
+  check(listedAfter.ok && listedAfter.data.some((b) => b.fileName.includes('pre-restore')), 'a pre-restore backup is taken before restoring')
+  await page.screenshot({ path: path.join(root, 'test-results', 'settings.png') })
+
   // Failed tile downloads are logged by Chromium as console errors; they are expected above.
   const realErrors = errors.filter((e) => !/Failed to load resource/.test(e))
   check(realErrors.length === 0, `no renderer errors${realErrors.length ? ': ' + realErrors.join(' | ') : ''}`)
+
+  // Restart: the restore is applied before the database opens.
+  await app.evaluate(({ app: electronApp }) => {
+    electronApp.quit = globalThis.__e2eQuit
+  })
+  await app.close()
+  app = await launch()
+  const page2 = await app.firstWindow()
+  await page2.waitForSelector('text=Total outlets', { timeout: 20000 })
+  const types2 = await page2.evaluate(() => window.rtm.customerTypes.list())
+  const info2 = await page2.evaluate(() => window.rtm.app.getInfo())
+  check(types2.ok && !types2.data.some((t) => t.name === 'E2E after backup') && info2.ok && info2.data.lastRestore?.ok === true,
+    'after the restart the backup is restored (later changes are gone)')
+  await page2.click('nav >> text=Settings & Backup')
+  await page2.waitForSelector('text=Restored the backup')
+  check(true, 'settings reports the completed restore and where the replaced data is kept')
+  await page2.screenshot({ path: path.join(root, 'test-results', 'settings-restored.png') })
 } finally {
   await app.close()
   fs.rmSync(userData, { recursive: true, force: true })

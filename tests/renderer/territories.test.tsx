@@ -51,7 +51,7 @@ const POINTS: MapPointsResult = {
 
 function setup(p: TerritoryPlanSummary = plan(), analysis: PlanAnalysis = ANALYSIS) {
   const api = installMockApi()
-  api.settings.get = vi.fn(async () => ({ ok: true as const, data: { tileProvider: { name: 'x', url: 'https://t/{z}/{x}/{y}.png', attribution: 'x', maxZoom: 19 }, routingServiceUrl: null, basemapEnabled: false } }))
+  api.settings.get = vi.fn(async () => ({ ok: true as const, data: { tileProvider: { name: 'x', url: 'https://t/{z}/{x}/{y}.png', attribution: 'x', maxZoom: 19 }, routingServiceUrl: null, basemapEnabled: false, autoBackupDaily: true } }))
   api.map.points = vi.fn(async () => ({ ok: true as const, data: POINTS }))
   api.plans.list = vi.fn(async () => ({ ok: true as const, data: [p] }))
   api.plans.get = vi.fn(async () => ({ ok: true as const, data: { plan: p, territories: TERRITORIES } }))

@@ -12,6 +12,41 @@ export interface AppInfo {
   schemaVersion: number
   /** Set when a migration ran at startup and a safety backup was taken first. */
   lastMigrationBackup: string | null
+  /** Set when a backup restore was applied (or failed) at this start. */
+  lastRestore: RestoreOutcome | null
+  /** File name of the automatic daily backup taken at this start, if any. */
+  autoBackup: string | null
+}
+
+/** A restore requested in Settings, applied at the next start. */
+export interface PendingRestore {
+  fileName: string
+  requestedAt: string
+  /** The backup of the data as it was just before the restore was requested. */
+  preRestoreBackup: string
+}
+
+export interface RestoreOutcome {
+  ok: boolean
+  fileName: string | null
+  preRestoreBackup: string | null
+  message: string
+}
+
+export interface DatabaseInfo {
+  databasePath: string
+  dataDirectory: string
+  backupDirectory: string
+  /** Database file plus its write-ahead log. */
+  sizeBytes: number
+  schemaVersion: number
+  appVersion: string
+  electronVersion: string
+  counts: CountItem[]
+  backupCount: number
+  backupBytes: number
+  lastBackupAt: string | null
+  pendingRestore: PendingRestore | null
 }
 
 export interface CountItem {
@@ -60,6 +95,8 @@ export interface AppSettings {
   routingServiceUrl: string | null
   /** When false the map shows no background tiles (works fully offline): points and boundaries only. */
   basemapEnabled: boolean
+  /** Take a backup when the app starts if the newest backup is older than a day. */
+  autoBackupDaily: boolean
 }
 
 export interface BackupInfo {

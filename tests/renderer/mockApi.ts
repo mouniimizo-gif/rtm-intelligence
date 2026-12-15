@@ -23,7 +23,7 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
     app: {
       getInfo: vi.fn(async () => ({
         ok: true as const,
-        data: { name: 'RTM Intelligence', version: '0.1.0', electronVersion: 'test', platform: 'win32', databasePath: 'C:\\test\\rtm.db', backupDirectory: 'C:\\test\\backups', schemaVersion: 1, lastMigrationBackup: null }
+        data: { name: 'RTM Intelligence', version: '0.1.0', electronVersion: 'test', platform: 'win32', databasePath: 'C:\\test\\rtm.db', backupDirectory: 'C:\\test\\backups', schemaVersion: 1, lastMigrationBackup: null, lastRestore: null, autoBackup: null }
       }))
     },
     dashboard: {
@@ -51,7 +51,9 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       listBatches: vi.fn(async () => ({ ok: true as const, data: [] }))
     },
     settings: { get: vi.fn(), update: vi.fn() },
-    backup: { create: vi.fn(), list: vi.fn() },
+    backup: { create: vi.fn(), list: vi.fn(), restore: vi.fn(), cancelRestore: vi.fn() },
+    system: { restart: vi.fn(), openFolder: vi.fn() },
+    database: { info: vi.fn(), check: vi.fn() },
     map: {
       points: vi.fn(async () => ({
         ok: true as const,

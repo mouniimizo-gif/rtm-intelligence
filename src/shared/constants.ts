@@ -166,3 +166,6 @@ export const COVERAGE_LIMITS = {
   /** Most gap rows sent to the screen; the Excel export always has all of them. */
   maxGaps: 20000
 } as const
+
+/** Backup file names made by the app: rtm-backup-YYYYMMDD-HHMMSS-mmm-<label>.db */
+export const BACKUP_FILE_PATTERN = /^rtm-backup-\d{8}-\d{6}-\d{3}-[A-Za-z0-9-]{1,30}\.db$/
