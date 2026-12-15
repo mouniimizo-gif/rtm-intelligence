@@ -8,11 +8,11 @@ import { installMockApi } from './mockApi'
 vi.mock('../../src/renderer/src/components/territories/TerritoryMap', () => ({ TerritoryMap: () => <div data-testid="map" /> }))
 
 describe('App shell', () => {
-  it('lists all 9 modules in the sidebar', async () => {
+  it('lists all 10 modules in the sidebar', async () => {
     installMockApi()
     render(<App />)
     const nav = screen.getByRole('navigation')
-    expect(MODULES).toHaveLength(9)
+    expect(MODULES).toHaveLength(10)
     for (const m of MODULES) {
       expect(within(nav).getByText(m.label)).toBeInTheDocument()
     }

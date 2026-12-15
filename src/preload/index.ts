@@ -101,6 +101,18 @@ const api: RtmApi = {
   coverage: {
     get: (req) => invoke(IPC_CHANNELS.coverageGet, req),
     exportToExcel: (req) => invoke(IPC_CHANNELS.coverageExport, req)
+  },
+  clusters: {
+    overview: () => invoke(IPC_CHANNELS.clustersOverview),
+    get: (territoryId) => invoke(IPC_CHANNELS.clustersGet, { territoryId }),
+    autoSplit: (req) => invoke(IPC_CHANNELS.clustersAutoSplit, req),
+    create: (req) => invoke(IPC_CHANNELS.clustersCreate, req),
+    move: (req) => invoke(IPC_CHANNELS.clustersMove, req),
+    removeMembers: (req) => invoke(IPC_CHANNELS.clustersRemoveMembers, req),
+    update: (req) => invoke(IPC_CHANNELS.clustersUpdate, req),
+    remove: (id) => invoke(IPC_CHANNELS.clustersDelete, { id }),
+    copyPrevious: (territoryId) => invoke(IPC_CHANNELS.clustersCopyPrevious, { territoryId }),
+    exportToExcel: (territoryId) => invoke(IPC_CHANNELS.clustersExport, { territoryId })
   }
 }
 

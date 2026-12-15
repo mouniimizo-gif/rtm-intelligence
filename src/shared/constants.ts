@@ -189,3 +189,17 @@ export const COVERAGE_LIMITS = {
 
 /** Backup file names made by the app: rtm-backup-YYYYMMDD-HHMMSS-mmm-<label>.db */
 export const BACKUP_FILE_PATTERN = /^rtm-backup-\d{8}-\d{6}-\d{3}-[A-Za-z0-9-]{1,30}\.db$/
+
+/** Outlet clusters (small groups of nearby outlets inside a territory). */
+export const CLUSTER_LIMITS = {
+  /** Outlets per cluster the automatic split aims for: the user chooses, this is the start value. */
+  defaultSize: 7,
+  minSize: 2,
+  maxSize: 500,
+  /** Most outlets in one territory that can be clustered. */
+  maxOutlets: 5000,
+  /** Most outlets changed in one manual action. */
+  maxSelection: 10000,
+  name: 80,
+  notes: 500
+} as const

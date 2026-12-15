@@ -8,6 +8,7 @@ import { GeoExplorerPage } from './pages/GeoExplorerPage'
 import { TerritoriesPage } from './pages/TerritoriesPage'
 import { RoutePlanningPage } from './pages/RoutePlanningPage'
 import { CoveragePage } from './pages/CoveragePage'
+import { ClustersPage } from './pages/ClustersPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { MODULES } from './lib/modules'
 
@@ -24,6 +25,7 @@ export function App() {
           <Route path="/geo-explorer" element={<GeoExplorerPage />} />
           <Route path="/territories" element={<TerritoriesPage />} />
           <Route path="/auto-allocation" element={<TerritoriesPage openAutoAllocation />} />
+          <Route path="/clusters" element={<ClustersPage />} />
           <Route path="/route-planning" element={<RoutePlanningPage />} />
           <Route path="/coverage" element={<CoveragePage />} />
           <Route path="/settings" element={<SettingsPage />} />

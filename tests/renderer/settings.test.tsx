@@ -16,7 +16,8 @@ const SETTINGS: AppSettings = {
   tileProvider: { name: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OSM', maxZoom: 19 },
   routingServiceUrl: null,
   basemapEnabled: true,
-  autoBackupDaily: true
+  autoBackupDaily: true,
+  categoryColors: {}
 }
 const INFO = (over: Partial<DatabaseInfo> = {}): DatabaseInfo => ({
   databasePath: 'C:\\Users\\x\\AppData\\Roaming\\RTM Intelligence\\data\\rtm.db', dataDirectory: 'C:\\d', backupDirectory: 'C:\\b',

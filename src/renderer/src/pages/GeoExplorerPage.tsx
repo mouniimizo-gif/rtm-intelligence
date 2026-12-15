@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, Crosshair, Layers, MapPinOff, Pencil, Trash2, Upload, WifiOff, X } from 'lucide-react'
 import { DEFAULT_TILE_PROVIDER } from '@shared/constants'
@@ -10,7 +10,7 @@ import { BoundaryImportDialog } from '../components/map/BoundaryImportDialog'
 import { TileSettingsDialog } from '../components/map/TileSettingsDialog'
 import { MapView, type FeatureClick, type MapBoundaryLayer } from '../components/map/MapView'
 import { setCustomerFilters, toCustomerFilter, useCustomerFilters } from '../lib/customerFilters'
-import { buildLegend, categoryKeys, COLOR_BY_LABELS, NEUTRAL, type ColorBy } from '../lib/mapColors'
+import { buildLegend, categoryKeys, COLOR_BY_LABELS, colorKey, NEUTRAL, type ColorBy } from '../lib/mapColors'
 import { countPointsInFeature, pointsAtSameLocation, visibleIndices } from '../lib/mapIndex'
 import { isPublicOsmTiles } from '../lib/mapText'
 import { useDebounced } from '../lib/useDebounced'
@@ -101,7 +101,25 @@ export function GeoExplorerPage() {
 
   const points = result?.points ?? null
   const keys = useMemo(() => (points ? categoryKeys(points, colorBy) : []), [points, colorBy])
-  const legend = useMemo(() => (points ? buildLegend(points, colorBy, types) : []), [points, colorBy, types])
+  // Colours a person chose (saved in settings shortly after the last change, so dragging the picker is smooth).
+  const [customColors, setCustomColors] = useState<Record<string, string>>({})
+  useEffect(() => {
+    if (settings) setCustomColors(settings.categoryColors)
+  }, [settings])
+  const saveColorsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveColors = (next: Record<string, string>) => {
+    setCustomColors(next)
+    if (saveColorsTimer.current) clearTimeout(saveColorsTimer.current)
+    saveColorsTimer.current = setTimeout(() => {
+      void window.rtm.settings.update({ categoryColors: next }).then((res) => {
+        if (!res.ok) setMessage({ kind: 'error', text: res.error.message })
+      })
+    }, 400)
+  }
+  const setCategoryColor = (key: string, color: string) => saveColors({ ...customColors, [colorKey(colorBy, key)]: color })
+  const hasCustomColors = Object.keys(customColors).some((k) => k.startsWith(`${colorBy}:`))
+  const resetColors = () => saveColors(Object.fromEntries(Object.entries(customColors).filter(([k]) => !k.startsWith(`${colorBy}:`))))
+  const legend = useMemo(() => (points ? buildLegend(points, colorBy, types, customColors) : []), [points, colorBy, types, customColors])
   const colors = useMemo(() => {
     const byKey = new Map(legend.map((e) => [e.key, e.color]))
     return keys.map((k) => byKey.get(k) ?? NEUTRAL)
@@ -341,10 +359,11 @@ export function GeoExplorerPage() {
             </div>
             <ul className="legend">
               {legend.filter((e) => e.count > 0 || hidden.has(e.key)).map((e) => (
-                <li key={e.key}>
+                <li key={e.key} className="legend-item">
+                  <input type="color" className={`legend-color${hidden.has(e.key) ? ' legend-off' : ''}`} value={e.color} aria-label={`Colour of ${e.label}`}
+                    title="Change colour" onChange={(ev) => setCategoryColor(e.key, ev.target.value)} />
                   <label className={hidden.has(e.key) ? 'legend-off' : undefined}>
                     <input type="checkbox" checked={!hidden.has(e.key)} onChange={() => toggleCategory(e.key)} />
-                    <span className="legend-swatch" style={{ background: e.color }} aria-hidden="true" />
                     <span className="legend-label">{e.label}</span>
                     <span className="legend-count">{formatNumber(e.count)}</span>
                   </label>
@@ -352,6 +371,7 @@ export function GeoExplorerPage() {
               ))}
               {legend.every((e) => e.count === 0) && <li className="empty">No customers on the map.</li>}
             </ul>
+            <p className="muted small legend-hint">Click a colour dot to change it.{hasCustomColors && <> <button type="button" className="button-link" onClick={resetColors}>Reset colours</button></>}</p>
             <label className="checkbox-row">
               <input type="checkbox" checked={clustering} onChange={(e) => setClustering(e.target.checked)} />
               Group nearby customers (clusters)

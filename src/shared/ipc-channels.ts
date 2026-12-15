@@ -62,7 +62,17 @@ export const IPC_CHANNELS = {
   routesDeleteDraft: 'routes:delete-draft',
   routesExport: 'routes:export',
   coverageGet: 'coverage:get',
-  coverageExport: 'coverage:export'
+  coverageExport: 'coverage:export',
+  clustersOverview: 'clusters:overview',
+  clustersGet: 'clusters:get',
+  clustersAutoSplit: 'clusters:auto-split',
+  clustersCreate: 'clusters:create',
+  clustersMove: 'clusters:move',
+  clustersRemoveMembers: 'clusters:remove-members',
+  clustersUpdate: 'clusters:update',
+  clustersDelete: 'clusters:delete',
+  clustersCopyPrevious: 'clusters:copy-previous',
+  clustersExport: 'clusters:export'
 } as const
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

@@ -42,7 +42,7 @@ export function categoryKeys(points: MapPoints, colorBy: ColorBy): string[] {
  * Legend entries (in a stable order that does not depend on the filter, so a category keeps its
  * colour when others are filtered out) with counts for the current points.
  */
-export function buildLegend(points: MapPoints, colorBy: ColorBy, types: CustomerType[]): LegendEntry[] {
+export function buildLegend(points: MapPoints, colorBy: ColorBy, types: CustomerType[], custom: Record<string, string> = {}): LegendEntry[] {
   const counts = new Map<string, number>()
   for (const k of categoryKeys(points, colorBy)) counts.set(k, (counts.get(k) ?? 0) + 1)
 
@@ -71,5 +71,10 @@ export function buildLegend(points: MapPoints, colorBy: ColorBy, types: Customer
     // Types created by an import after the type list was loaded.
     for (const k of counts.keys()) if (!entries.some((e) => e.key === k)) entries.push({ key: k, label: `Type #${k}`, color: NEUTRAL })
   }
-  return entries.map((e) => ({ ...e, count: counts.get(e.key) ?? 0 }))
+  return entries.map((e) => ({ ...e, color: custom[colorKey(colorBy, e.key)] ?? e.color, count: counts.get(e.key) ?? 0 }))
+}
+
+/** Settings key of a colour a person chose for a legend entry (AppSettings.categoryColors). */
+export function colorKey(colorBy: ColorBy, key: string): string {
+  return `${colorBy}:${key}`
 }

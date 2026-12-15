@@ -14,6 +14,9 @@ import { IPC_CHANNELS, type IpcChannel } from './ipc-channels'
 import type {
   AllocationInfo,
   AutoAllocationResult,
+  ClusterAutoResult,
+  ClusterDetail,
+  ClusterOverview,
   AppInfo,
   AppSettings,
   AssignmentHistoryEntry,
@@ -51,6 +54,7 @@ import { customerInputSchema, customerUpdateSchema } from './customerSchema'
 import { planNameSchema, planNotesSchema, territoryAttributesSchema, territoryGeometrySchema } from './territorySchema'
 import { routeNotesSchema, routeSettingsSchema } from './routeSchema'
 import { autoAllocationSchema } from './allocationSchema'
+import { clusterAutoSchema, clusterCreateSchema, clusterMoveSchema, clusterRemoveMembersSchema, clusterUpdateSchema } from './clusterSchema'
 
 export { IPC_CHANNELS, type IpcChannel }
 
@@ -69,7 +73,14 @@ export const settingsUpdateSchema = z
     tileProvider: tileProviderSchema,
     routingServiceUrl: z.url({ protocol: /^https?$/ }).nullable(),
     basemapEnabled: z.boolean(),
-    autoBackupDaily: z.boolean()
+    autoBackupDaily: z.boolean(),
+    /** Outlet colours on the map chosen by a person, e.g. { "type:3": "#aa0000", "classification:A": "#00aa00" }. */
+    categoryColors: z
+      .record(
+        z.string().regex(/^(type:\d{1,9}|classification:(A|B|C|none)|status:[a-z]{1,20})$/, 'Unknown colour key'),
+        z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Choose a colour').transform((c) => c.toLowerCase())
+      )
+      .refine((r) => Object.keys(r).length <= 300, 'Too many colours')
   })
   .partial()
   .strict()
@@ -213,7 +224,17 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.routesDeleteDraft]: z.object({ id }).strict(),
   [IPC_CHANNELS.routesExport]: z.object({ id }).strict(),
   [IPC_CHANNELS.coverageGet]: coverageQuerySchema,
-  [IPC_CHANNELS.coverageExport]: coverageQuerySchema
+  [IPC_CHANNELS.coverageExport]: coverageQuerySchema,
+  [IPC_CHANNELS.clustersOverview]: z.undefined(),
+  [IPC_CHANNELS.clustersGet]: z.object({ territoryId: id }).strict(),
+  [IPC_CHANNELS.clustersAutoSplit]: clusterAutoSchema,
+  [IPC_CHANNELS.clustersCreate]: clusterCreateSchema,
+  [IPC_CHANNELS.clustersMove]: clusterMoveSchema,
+  [IPC_CHANNELS.clustersRemoveMembers]: clusterRemoveMembersSchema,
+  [IPC_CHANNELS.clustersUpdate]: clusterUpdateSchema,
+  [IPC_CHANNELS.clustersDelete]: z.object({ id }).strict(),
+  [IPC_CHANNELS.clustersCopyPrevious]: z.object({ territoryId: id }).strict(),
+  [IPC_CHANNELS.clustersExport]: z.object({ territoryId: id }).strict()
 } satisfies Record<IpcChannel, z.ZodType>
 
 export interface IpcContract {
@@ -302,6 +323,22 @@ export interface IpcContract {
   [IPC_CHANNELS.coverageGet]: { request: z.input<typeof coverageQuerySchema>; response: CoverageReport }
   /** Shows a Save dialog and writes the coverage report (with every gap row) to an Excel file. rowCount = gap rows. */
   [IPC_CHANNELS.coverageExport]: { request: z.input<typeof coverageQuerySchema>; response: SaveFileResult }
+  /** Territories of the active territory plan with their cluster counts. */
+  [IPC_CHANNELS.clustersOverview]: { request: undefined; response: ClusterOverview }
+  [IPC_CHANNELS.clustersGet]: { request: { territoryId: number }; response: ClusterDetail }
+  /** Automatic split. 'redo' removes the clusters that are not locked (after a backup) and splits again. */
+  [IPC_CHANNELS.clustersAutoSplit]: { request: z.input<typeof clusterAutoSchema>; response: ClusterAutoResult }
+  /** A new (locked) cluster from selected outlets; they leave their current cluster. */
+  [IPC_CHANNELS.clustersCreate]: { request: z.input<typeof clusterCreateSchema>; response: { id: number; code: string } }
+  [IPC_CHANNELS.clustersMove]: { request: z.input<typeof clusterMoveSchema>; response: null }
+  [IPC_CHANNELS.clustersRemoveMembers]: { request: z.input<typeof clusterRemoveMembersSchema>; response: { removed: number } }
+  [IPC_CHANNELS.clustersUpdate]: { request: z.input<typeof clusterUpdateSchema>; response: null }
+  /** Deletes a cluster after a backup; its outlets become "not in a cluster". */
+  [IPC_CHANNELS.clustersDelete]: { request: { id: number }; response: { releasedCustomers: number; backupFileName: string } }
+  /** Copies the clusters of the previous version of the territory (outlets still in the territory). */
+  [IPC_CHANNELS.clustersCopyPrevious]: { request: { territoryId: number }; response: { created: number; clusteredCustomers: number; skippedClusters: number } }
+  /** Shows a Save dialog and writes the territory's clusters to an Excel file. rowCount = outlet rows. */
+  [IPC_CHANNELS.clustersExport]: { request: { territoryId: number }; response: SaveFileResult }
 }
 
 export type IpcRequest<C extends IpcChannel> = IpcContract[C]['request']
@@ -410,5 +447,17 @@ export interface RtmApi {
   coverage: {
     get(req: Req<typeof IPC_CHANNELS.coverageGet>): Res<typeof IPC_CHANNELS.coverageGet>
     exportToExcel(req: Req<typeof IPC_CHANNELS.coverageExport>): Res<typeof IPC_CHANNELS.coverageExport>
+  }
+  clusters: {
+    overview(): Res<typeof IPC_CHANNELS.clustersOverview>
+    get(territoryId: number): Res<typeof IPC_CHANNELS.clustersGet>
+    autoSplit(req: Req<typeof IPC_CHANNELS.clustersAutoSplit>): Res<typeof IPC_CHANNELS.clustersAutoSplit>
+    create(req: Req<typeof IPC_CHANNELS.clustersCreate>): Res<typeof IPC_CHANNELS.clustersCreate>
+    move(req: Req<typeof IPC_CHANNELS.clustersMove>): Res<typeof IPC_CHANNELS.clustersMove>
+    removeMembers(req: Req<typeof IPC_CHANNELS.clustersRemoveMembers>): Res<typeof IPC_CHANNELS.clustersRemoveMembers>
+    update(req: Req<typeof IPC_CHANNELS.clustersUpdate>): Res<typeof IPC_CHANNELS.clustersUpdate>
+    remove(id: number): Res<typeof IPC_CHANNELS.clustersDelete>
+    copyPrevious(territoryId: number): Res<typeof IPC_CHANNELS.clustersCopyPrevious>
+    exportToExcel(territoryId: number): Res<typeof IPC_CHANNELS.clustersExport>
   }
 }

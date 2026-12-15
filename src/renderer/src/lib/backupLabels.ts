@@ -9,7 +9,9 @@ const KNOWN: Record<string, string> = {
   'pre-plan-activation': 'Before activating a territory plan',
   'pre-plan-delete': 'Before deleting a territory plan draft',
   'pre-route-activation': 'Before activating a journey plan',
-  'pre-route-delete': 'Before deleting a journey plan draft'
+  'pre-route-delete': 'Before deleting a journey plan draft',
+  'pre-cluster-redo': 'Before redoing outlet clusters',
+  'pre-cluster-delete': 'Before deleting an outlet cluster'
 }
 
 /** The label part of rtm-backup-YYYYMMDD-HHMMSS-mmm-<label>.db */

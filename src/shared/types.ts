@@ -97,6 +97,8 @@ export interface AppSettings {
   basemapEnabled: boolean
   /** Take a backup when the app starts if the newest backup is older than a day. */
   autoBackupDaily: boolean
+  /** Outlet colours on the map chosen by a person, keyed "type:<id>", "classification:<A|B|C|none>" or "status:<status>". */
+  categoryColors: Record<string, string>
 }
 
 export interface BackupInfo {
@@ -685,4 +687,88 @@ export interface CoverageReport {
   gaps: CoverageGap[]
   /** True when the gap list was cut at COVERAGE_LIMITS.maxGaps (the Excel export has all of them). */
   gapsTruncated: boolean
+}
+
+// ---------------------------------------------------------------- outlet clusters
+
+export interface ClusterTerritoryRow {
+  territoryId: number
+  code: string
+  name: string
+  ownerName: string | null
+  color: string
+  /** Active outlets and prospects assigned to the territory, with coordinates. */
+  activeCustomers: number
+  prospects: number
+  clusterCount: number
+  /** Outlets of the territory (in scope) that are in a cluster. */
+  clusteredCustomers: number
+}
+
+export interface ClusterOverview {
+  /** The active territory plan (clusters are made for its territories). */
+  territoryPlan: { id: number; name: string; version: number } | null
+  territories: ClusterTerritoryRow[]
+}
+
+export interface ClusterCustomer {
+  id: number
+  code: string
+  name: string
+  classification: Classification | null
+  status: CustomerStatus
+  typeName: string
+  address: string | null
+  district: string | null
+  lat: number
+  lng: number
+  clusterId: number | null
+  /**
+   * false = the outlet is in a cluster but no longer belongs to the territory now (moved, closed,
+   * inactive or lost its coordinates). It is still listed so it can be removed from the cluster.
+   */
+  inScope: boolean
+}
+
+export interface OutletCluster {
+  id: number
+  code: string
+  name: string | null
+  source: 'auto' | 'manual'
+  /** Locked clusters are kept when the automatic split is redone. */
+  locked: boolean
+  notes: string | null
+  /** The colour on the map: the one a person chose, else an automatic one. */
+  color: string
+  /** true when a person chose the colour. */
+  customColor: boolean
+  outletCount: number
+  classCounts: { A: number; B: number; C: number; none: number }
+  /** Straight-line km of a short path through the cluster's outlets (not a road distance). */
+  straightKm: number
+  /** Farthest straight-line distance from the cluster's middle to one of its outlets, in km. */
+  radiusKm: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ClusterDetail {
+  territory: Territory
+  territoryPlan: { id: number; name: string; version: number; status: PlanStatus }
+  /** Clusters can be changed (the territory is in the active plan). */
+  editable: boolean
+  clusters: OutletCluster[]
+  customers: ClusterCustomer[]
+  /** Clusters of the territory this one was copied from (previous plan version) that can be copied in. */
+  previousClusters: number
+}
+
+export interface ClusterAutoResult {
+  created: number
+  /** Outlets placed into the new clusters. */
+  clusteredCustomers: number
+  /** Clusters removed (redo only). */
+  removedClusters: number
+  /** Backup taken before clusters were removed (redo only). */
+  backupFileName: string | null
 }

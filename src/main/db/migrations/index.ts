@@ -330,6 +330,93 @@ BEGIN
   SELECT RAISE(ABORT, 'Visits of an active or archived journey plan cannot be changed');
 END;
 `
+  },
+  {
+    version: 6,
+    name: 'outlet_clusters',
+    sql: `
+-- Outlet clusters ("beats"): small groups of nearby outlets inside one territory of the active
+-- territory plan, made automatically or by hand. A cluster belongs to one territory; an outlet
+-- is in at most one cluster per territory.
+CREATE TABLE outlet_clusters (
+  id           INTEGER PRIMARY KEY,
+  territory_id INTEGER NOT NULL REFERENCES territories(id) ON DELETE RESTRICT,
+  code         TEXT NOT NULL CHECK (length(code) BETWEEN 1 AND 20),
+  name         TEXT,
+  -- Map colour (#rrggbb) chosen by a person; NULL = the automatic colour.
+  color        TEXT CHECK (color IS NULL OR (length(color) = 7 AND color GLOB '#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]')),
+  -- 'auto' = made by the automatic split, 'manual' = made by a person (or copied).
+  source       TEXT NOT NULL CHECK (source IN ('auto', 'manual')),
+  -- 1 = kept when the automatic split is redone.
+  locked       INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1)),
+  notes        TEXT,
+  created_at   TEXT NOT NULL DEFAULT ${NOW},
+  updated_at   TEXT NOT NULL DEFAULT ${NOW},
+  UNIQUE (territory_id, code)
+);
+
+CREATE TABLE outlet_cluster_members (
+  cluster_id   INTEGER NOT NULL REFERENCES outlet_clusters(id) ON DELETE CASCADE,
+  customer_id  INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+  -- Copy of the cluster's territory, so "one cluster per outlet per territory" is a unique index.
+  territory_id INTEGER NOT NULL,
+  added_at     TEXT NOT NULL DEFAULT ${NOW},
+  PRIMARY KEY (cluster_id, customer_id)
+);
+CREATE UNIQUE INDEX uq_cluster_member_territory ON outlet_cluster_members (territory_id, customer_id);
+CREATE INDEX idx_cluster_member_customer ON outlet_cluster_members (customer_id);
+
+CREATE TRIGGER trg_cluster_member_territory BEFORE INSERT ON outlet_cluster_members
+FOR EACH ROW WHEN NEW.territory_id IS NOT (SELECT territory_id FROM outlet_clusters WHERE id = NEW.cluster_id)
+BEGIN
+  SELECT RAISE(ABORT, 'Cluster member territory does not match the cluster');
+END;
+
+CREATE TRIGGER trg_cluster_member_no_update BEFORE UPDATE ON outlet_cluster_members
+FOR EACH ROW
+BEGIN
+  SELECT RAISE(ABORT, 'Cluster members are added or removed, never changed');
+END;
+
+-- Clusters are made and changed only for territories of the active plan; once that plan is
+-- archived they are kept unchanged as history.
+CREATE TRIGGER trg_clusters_live_insert BEFORE INSERT ON outlet_clusters
+FOR EACH ROW WHEN (SELECT p.status FROM territories t JOIN territory_plans p ON p.id = t.plan_id WHERE t.id = NEW.territory_id) IS NOT 'active'
+BEGIN
+  SELECT RAISE(ABORT, 'Clusters can only be made for territories of the active plan');
+END;
+
+CREATE TRIGGER trg_clusters_lock_update BEFORE UPDATE ON outlet_clusters
+FOR EACH ROW WHEN NEW.territory_id <> OLD.territory_id
+  OR (SELECT p.status FROM territories t JOIN territory_plans p ON p.id = t.plan_id WHERE t.id = OLD.territory_id) = 'archived'
+BEGIN
+  SELECT RAISE(ABORT, 'Clusters of an archived territory plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_clusters_lock_delete BEFORE DELETE ON outlet_clusters
+FOR EACH ROW WHEN (SELECT p.status FROM territories t JOIN territory_plans p ON p.id = t.plan_id WHERE t.id = OLD.territory_id) = 'archived'
+BEGIN
+  SELECT RAISE(ABORT, 'Clusters of an archived territory plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_cluster_members_lock_insert BEFORE INSERT ON outlet_cluster_members
+FOR EACH ROW WHEN (SELECT p.status FROM territories t JOIN territory_plans p ON p.id = t.plan_id WHERE t.id = NEW.territory_id) IS NOT 'active'
+BEGIN
+  SELECT RAISE(ABORT, 'Clusters can only be changed for territories of the active plan');
+END;
+
+CREATE TRIGGER trg_cluster_members_lock_delete BEFORE DELETE ON outlet_cluster_members
+FOR EACH ROW WHEN (SELECT p.status FROM territories t JOIN territory_plans p ON p.id = t.plan_id WHERE t.id = OLD.territory_id) = 'archived'
+BEGIN
+  SELECT RAISE(ABORT, 'Clusters of an archived territory plan cannot be changed');
+END;
+
+CREATE TRIGGER trg_outlet_clusters_updated_at AFTER UPDATE OF code, name, color, locked, notes ON outlet_clusters
+FOR EACH ROW
+BEGIN
+  UPDATE outlet_clusters SET updated_at = ${NOW} WHERE id = NEW.id;
+END;
+`
   }
 ]
 

@@ -98,7 +98,19 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       deleteDraft: vi.fn(),
       exportToExcel: vi.fn()
     },
-    coverage: { get: vi.fn(), exportToExcel: vi.fn() }
+    coverage: { get: vi.fn(), exportToExcel: vi.fn() },
+    clusters: {
+      overview: vi.fn(async () => ({ ok: true as const, data: { territoryPlan: null, territories: [] } })),
+      get: vi.fn(),
+      autoSplit: vi.fn(),
+      create: vi.fn(),
+      move: vi.fn(),
+      removeMembers: vi.fn(),
+      update: vi.fn(),
+      remove: vi.fn(),
+      copyPrevious: vi.fn(),
+      exportToExcel: vi.fn()
+    }
   }
   Object.defineProperty(window, 'rtm', { value: api, configurable: true, writable: true })
   return api
