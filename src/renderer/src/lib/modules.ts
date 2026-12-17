@@ -5,6 +5,7 @@ import {
   Hexagon,
   Wand2,
   Route,
+  Boxes,
   Radar,
   FileSpreadsheet,
   Settings,
@@ -51,6 +52,11 @@ export const MODULES: AppModule[] = [
     id: 'auto-allocation', label: 'Auto Allocation', path: '/auto-allocation', icon: Wand2, group: 'Territories', status: 'available',
     summary: 'Split your outlets into balanced, compact territories, saved as a draft plan to review.',
     plannedFeatures: ['Balance by visit workload, outlet count or potential', 'Compact, connected territories without gaps or overlaps', 'Salesmen and key-account pins kept from the active plan', 'Saved as a new draft plan for review; never activated automatically']
+  },
+  {
+    id: 'clusters', label: 'Outlet Clusters', path: '/clusters', icon: Boxes, group: 'Territories', status: 'available',
+    summary: 'Cut a territory into small groups of nearby outlets (beats), automatically or by hand.',
+    plannedFeatures: ['Automatic split with any number of outlets per cluster', 'Select outlets on the map or in the list and group them', 'Move, remove, rename, colour and lock clusters', 'Excel export in visiting order']
   },
   {
     id: 'route-planning', label: 'Route Planning', path: '/route-planning', icon: Route, group: 'Execution', status: 'available',

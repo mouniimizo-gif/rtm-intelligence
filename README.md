@@ -21,6 +21,8 @@ territories, beat planning, route planning and coverage analytics.
 | Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
 | Settings & Backup: backup list, manual backups, safe restore, automatic daily backup, database information and check, customer types, map background | ✅ Built |
 | Auto Allocation: split outlets into balanced, compact territories (by visit workload, outlet count or potential), salesmen and key-account pins kept from the active plan, saved as a draft to review | ✅ Built |
+| Outlet Clusters: cut a territory into small groups of nearby outlets (any size, e.g. 6–7), automatically or by hand on the map / list, move / remove / rename / colour / lock, copy to the next territory plan version, Excel export | ✅ Built |
+| Outlet colours on the map: click a legend colour in the Geographic Explorer to change it | ✅ Built |
 
 ---
 
@@ -306,6 +308,43 @@ The page warns when outlets joined or left the territory since the plan was made
 territory plan is activated, the old journey plans are listed under *From replaced territory
 plans*; **New version** moves the plan (and its settings) to the same territory in the new
 territory plan.
+
+## Using Outlet Clusters
+
+Sidebar → Territories → **Outlet Clusters**. A *cluster* (or beat) is a small group of nearby
+outlets inside one territory of the **active territory plan**, for example 6–7 outlets that one
+salesman or Brand Ambassador visits together.
+
+1. Pick a territory on the left. Its active outlets and prospects with coordinates are shown on
+   the map (coloured by cluster; white = not in a cluster) and in the list.
+2. **Split automatically**: type the number of outlets per cluster (**any number from 2 to 500**,
+   e.g. 6, 7 or 10; you can split again later with another number). Sizes are kept as even as
+   possible and never above that number (40 outlets with 7 → 6 clusters of 6–7). Choose:
+   - *Only outlets that are not in a cluster yet* – existing clusters do not change; or
+   - *Redo the split* – the clusters that are **not locked** are replaced (you confirm, and a
+     `pre-cluster-redo` backup is taken first); locked clusters and their outlets stay.
+   Optionally include prospects. Clusters are compact (straight-line distance) and numbered
+   C01, C02, … so consecutive numbers are next to each other.
+3. **By hand**: click outlets on the map, use **Box select** (then drag a box on the map), or tick
+   them in the list. Then **New cluster**, **Move to cluster…** or **Remove from cluster**.
+   Clusters you make by hand are **locked** (the automatic split keeps them).
+4. Click a cluster to rename it, change its **colour**, lock / unlock it or delete it (its outlets
+   become “not in a cluster”; a `pre-cluster-delete` backup is taken). A cluster that a manual
+   change leaves empty is removed automatically unless it is locked.
+5. **Export to Excel**: one row per outlet, grouped by cluster, in a short straight-line visiting
+   order, plus a summary per cluster.
+
+When outlets leave the territory (moved, closed, inactive), they stay in their cluster with a
+red ring until you remove them. When a new territory plan version is activated, the old clusters
+stay as read-only history; open the territory in the new plan and click **Copy clusters from
+previous plan** (outlets still in the territory keep their cluster, names and colours).
+
+Clusters do not feed Route Planning yet: the journey plan engine still makes its own day areas.
+Using clusters as day blocks in journey plans is the next step.
+
+**Colours:** territory colours are changed in Territory Management (edit a territory, also in the
+active plan). Outlet colours on the Geographic Explorer map are changed by clicking the colour dot
+next to a type, class or status in the legend (*Reset colours* returns to the defaults).
 
 ## Using Coverage Analytics
 

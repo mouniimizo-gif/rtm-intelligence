@@ -94,6 +94,17 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
 | `route_plan_visits` | One row per visit in the 4-week cycle: plan, customer, week 1–4, weekday 0–6 (0 = Sunday), sequence, `manual` (moved by a person) |
 | History triggers | Active/archived journey plans cannot be deleted; archived ones cannot change; active ones keep their settings, territory and version; visits change only in drafts |
 
+### Schema v6 (Outlet Clusters)
+
+| Change | Purpose |
+|---|---|
+| `outlet_clusters` | Clusters of one territory: code (unique per territory, C01…), optional name, optional colour (`#rrggbb`, NULL = automatic), source `auto`/`manual`, `locked` (kept when the automatic split is redone), notes, timestamps |
+| `outlet_cluster_members` | Cluster ↔ customer, with a copy of the territory id so that a unique index allows one cluster per outlet per territory |
+| Triggers | Members must match their cluster's territory; member rows are never updated; clusters are created and changed only for territories of the active plan; clusters of archived plans cannot change or be deleted |
+
+Settings gain `categoryColors` (key/value row, default `{}`): outlet colours chosen in the
+Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or `status:<status>`.
+
 ### Migrations
 
 - Embedded in `src/main/db/migrations/index.ts`, applied in order at startup, one transaction each.
@@ -215,6 +226,31 @@ Settings gain `basemapEnabled` (key/value row, default `true`; no migration need
   process (`externalizeDepsPlugin({ exclude })` in `electron.vite.config.ts`).
 - **UI:** `components/territories/AutoAllocationDialog.tsx` (settings → result table); the sidebar
   item opens Territory Management with the dialog open. The new draft is selected afterwards.
+
+## Outlet Clusters
+
+- **Scope** per territory = open assignment in the active plan, with coordinates, status active or
+  prospect. Members that leave the scope stay in their cluster (`inScope: false`) until removed.
+- **Engine** (`src/main/services/clusters/engine.ts`, pure, deterministic): k = ceil(n / size); every
+  cluster gets floor(n/k) or ceil(n/k) outlets. Seeded k-means++ (fixed seed) + 8 plain k-means
+  rounds for centres, then up to 20 rounds of size-limited nearest-centre assignment (regret order,
+  12 nearest centres, full scan fallback), a fill step for clusters below the minimum, and local
+  search (moves and swaps with the 8 nearest clusters while the sum of squared distances to the
+  cluster middle falls). Clusters are numbered along a nearest-neighbour chain of their middles;
+  outlets in a cluster are ordered with the route engine's `sequenceStops` (nearest-first + 2-opt).
+  3,000 outlets / size 7 ≈ 0.5 s; 5,000 outlets / size 2 (worst case) ≈ 2 s.
+- **Repository** (`src/main/db/repositories/clusters.ts`): auto split *unclustered* (adds only) or
+  *redo* (deletes unlocked clusters first; the handler takes a `pre-cluster-redo` backup when any
+  exist). Manual create (locked, source manual) / move / remove check that the outlets are in scope;
+  clusters a manual change leaves empty are removed unless locked. Delete takes a
+  `pre-cluster-delete` backup. *Copy previous* copies the clusters of `territories.copied_from_id`
+  (codes, names, colours, lock, notes) with the outlets still in scope.
+- **UI** (`pages/ClustersPage.tsx`, `components/clusters/*`): plain Leaflet on a canvas renderer
+  (one circle marker per outlet; territories have thousands at most), convex-hull outline and code
+  label per cluster, click to toggle selection, box selection with capture-phase DOM listeners
+  (native drag start is cancelled). Colour pickers save after 400 ms of no change.
+- **Export**: ExcelJS in main (*Clusters*, *Summary*, *About*), temp file + rename.
+- Route Planning does not read clusters yet.
 
 ## Route Planning (journey plans)
 

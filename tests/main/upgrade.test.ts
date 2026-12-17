@@ -94,3 +94,29 @@ describe('upgrade from schema v3 (Geographic Explorer release)', () => {
     boot.db.close()
   })
 })
+
+describe('upgrade from schema v5 (Route Planning release)', () => {
+  it('adds outlet clusters without touching territories, assignments or journey plans', () => {
+    const dir = tempDir()
+    const dbPath = path.join(dir, 'rtm.db')
+    const backupDir = path.join(dir, 'backups')
+
+    const v5 = openDatabase(dbPath)
+    runMigrations(v5, MIGRATIONS.slice(0, 5))
+    const customerId = insertCustomer(v5, { code: 'V5-1' })
+    v5.prepare(`INSERT INTO territory_plans (id, name, version, status) VALUES (1, 'Plan', 1, 'active')`).run()
+    v5.prepare(`INSERT INTO territories (id, plan_id, code, name) VALUES (1, 1, 'T1', 'Territory')`).run()
+    v5.prepare(`INSERT INTO customer_territory_assignments (customer_id, plan_id, territory_id, method) VALUES (?, 1, 1, 'manual')`).run(customerId)
+    v5.prepare(`INSERT INTO route_plans (id, territory_id, version, status, settings_json) VALUES (1, 1, 1, 'active', '{}')`).run()
+    const tables = ['territory_plans', 'territories', 'customer_territory_assignments', 'route_plans']
+    const before = tables.map((t) => v5.prepare(`SELECT * FROM ${t}`).all())
+    v5.close()
+
+    const boot = bootstrapDatabase(dbPath, backupDir)
+    expect(boot.schemaVersion).toBe(LATEST_SCHEMA_VERSION)
+    expect(boot.preMigrationBackup).toContain(`pre-migration-v${LATEST_SCHEMA_VERSION}`)
+    expect(tables.map((t) => boot.db.prepare(`SELECT * FROM ${t}`).all())).toEqual(before)
+    expect(boot.db.prepare('SELECT COUNT(*) AS n FROM outlet_clusters').get()).toEqual({ n: 0 })
+    boot.db.close()
+  })
+})

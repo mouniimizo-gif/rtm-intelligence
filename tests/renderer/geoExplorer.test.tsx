@@ -34,7 +34,8 @@ const SETTINGS: AppSettings = {
   tileProvider: { name: 'OSM', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OSM', maxZoom: 19 },
   routingServiceUrl: null,
   basemapEnabled: true,
-  autoBackupDaily: true
+  autoBackupDaily: true,
+  categoryColors: {}
 }
 
 const RESULT: MapPointsResult = {

@@ -13,7 +13,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   },
   routingServiceUrl: null,
   basemapEnabled: true,
-  autoBackupDaily: true
+  autoBackupDaily: true,
+  categoryColors: {}
 }
 
 type SettingKey = keyof AppSettings

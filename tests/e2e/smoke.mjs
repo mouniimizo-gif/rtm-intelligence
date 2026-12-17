@@ -405,6 +405,53 @@ try {
   await page.locator('.route-day-layout').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-active.png') })
 
+  // ---- Outlet Clusters (small groups of nearby outlets inside a territory) ----
+  await page.click('nav >> text=Outlet Clusters')
+  await page.waitForSelector('text=Outlets in clusters')
+  await page.click('button:has-text("Split automatically")')
+  await page.fill('#cluster-size', '5')
+  await page.click('[role=dialog] button:has-text("Split")')
+  await page.waitForSelector('text=/Made \\d+ clusters/')
+  const clusterOverview = await page.evaluate(() => window.rtm.clusters.overview())
+  const clusterTerritory = clusterOverview.ok ? clusterOverview.data.territories.find((t) => t.code === 'T01') : null
+  const clusterDetail = clusterTerritory ? await page.evaluate((id) => window.rtm.clusters.get(id), clusterTerritory.territoryId) : null
+  const sizes = clusterDetail?.ok ? clusterDetail.data.clusters.map((k) => k.outletCount) : []
+  check(sizes.length > 0 && Math.max(...sizes) <= 5 && Math.max(...sizes) - Math.min(...sizes) <= 1,
+    `territory split automatically into ${sizes.length} clusters of ${Math.min(...sizes)}–${Math.max(...sizes)} outlets (size chosen: 5)`)
+  const labels = await page.waitForSelector('.cluster-map .cluster-label', { timeout: 10000 }).then(() => page.locator('.cluster-map .cluster-label').count(), () => 0)
+  check(labels === sizes.length, `every cluster is outlined and labelled on the map (${labels})`)
+  await page.screenshot({ path: path.join(root, 'test-results', 'clusters.png') })
+
+  // Box-select outlets on the map and group them into a new cluster by hand.
+  await page.click('button:has-text("Box select")')
+  await page.locator('.cluster-map').scrollIntoViewIfNeeded()
+  const clusterBox = await page.locator('.cluster-map').boundingBox()
+  // Start right of the zoom buttons.
+  await page.mouse.move(clusterBox.x + clusterBox.width * 0.3, clusterBox.y + clusterBox.height * 0.15)
+  await page.mouse.down()
+  await page.mouse.move(clusterBox.x + clusterBox.width * 0.5, clusterBox.y + clusterBox.height * 0.6, { steps: 8 })
+  await page.mouse.move(clusterBox.x + clusterBox.width * 0.9, clusterBox.y + clusterBox.height * 0.9, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForSelector('text=/\\d+ outlets selected/')
+  check(true, 'outlets can be selected on the map with a box')
+  await page.click('.selection-card button:has-text("New cluster")')
+  await page.fill('#new-cluster-name', 'E2E hand-made')
+  await page.click('[role=dialog] button:has-text("Create cluster")')
+  await page.waitForSelector('text=/Created cluster C\\d+ with/')
+  const afterManual = clusterTerritory ? await page.evaluate((id) => window.rtm.clusters.get(id), clusterTerritory.territoryId) : null
+  const manual = afterManual?.ok ? afterManual.data.clusters.find((k) => k.name === 'E2E hand-made') : null
+  check(Boolean(manual && manual.locked && manual.source === 'manual'), `a cluster made by hand is saved and locked (${manual?.outletCount ?? '?'} outlets)`)
+  await page.screenshot({ path: path.join(root, 'test-results', 'clusters-manual.png') })
+  const clusterExportPath = path.join(userData, 'e2e-clusters.xlsx')
+  await app.evaluate(({ dialog }, p) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath: p })
+  }, clusterExportPath)
+  await page.click('button:has-text("Export to Excel")')
+  await page.waitForSelector('text=/Exported \\d+ outlets to/')
+  const clusterBook = new ExcelJS.Workbook()
+  await clusterBook.xlsx.readFile(clusterExportPath)
+  check(afterManual?.ok && clusterBook.getWorksheet('Clusters')?.rowCount === 1 + afterManual.data.customers.length, 'clusters exported to Excel, one row per outlet')
+
   // ---- Coverage Analytics (read-only) ----
   await page.click('nav >> text=Coverage Analytics')
   await page.waitForSelector('text=Covered by journey plans')

@@ -52,6 +52,20 @@ import { generateAutoPlan, getAllocationInfo } from '../services/territories/all
 import { writeRouteWorkbook } from '../services/routes/excel'
 import { computeCoverage, getCoverageReport } from '../db/repositories/coverage'
 import { writeCoverageWorkbook } from '../services/coverage/excel'
+import {
+  assertClusterDeletable,
+  autoSplit,
+  clustersRemovedByRedo,
+  copyPreviousClusters,
+  createCluster,
+  deleteCluster,
+  getClusterDetail,
+  getClusterOverview,
+  moveToCluster,
+  removeFromClusters,
+  updateCluster
+} from '../db/repositories/clusters'
+import { writeClusterWorkbook } from '../services/clusters/excel'
 import { UserFacingError } from '../errors'
 import { createBackup, listBackups } from '../services/backup'
 import { cancelRestore, requestRestore } from '../services/restore'
@@ -321,6 +335,50 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
       if (!filePath) return cancelled
       // Computed after the dialog closes, so the file reflects the data at the moment of saving.
       return { cancelled: false, filePath, rowCount: await writeCoverageWorkbook(computeCoverage(db, req.includeProspects), filePath) }
+    },
+    isTrustedSender
+  )
+
+  // ---- outlet clusters ----
+  registerHandler(IPC_CHANNELS.clustersOverview, () => getClusterOverview(db), isTrustedSender)
+  registerHandler(IPC_CHANNELS.clustersGet, (req) => getClusterDetail(db, req.territoryId), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.clustersAutoSplit,
+    (req) => {
+      // Redo removes clusters: back up first (the user confirmed in the UI). Filling the outlets
+      // that are not in a cluster only adds, so no backup is needed then.
+      let backupFileName: string | null = null
+      if (req.mode === 'redo') {
+        getClusterDetail(db, req.territoryId) // NOT_FOUND before taking a backup
+        if (clustersRemovedByRedo(db, req.territoryId) > 0) backupFileName = createBackup(db, ctx.backupDir, 'pre-cluster-redo').fileName
+      }
+      return { ...autoSplit(db, req), backupFileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.clustersCreate, (req) => createCluster(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.clustersMove, (req) => (moveToCluster(db, req), null), isTrustedSender)
+  registerHandler(IPC_CHANNELS.clustersRemoveMembers, (req) => removeFromClusters(db, req), isTrustedSender)
+  registerHandler(IPC_CHANNELS.clustersUpdate, (req) => (updateCluster(db, req), null), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.clustersDelete,
+    (req) => {
+      assertClusterDeletable(db, req.id) // clear error before taking a backup
+      const backup = createBackup(db, ctx.backupDir, 'pre-cluster-delete')
+      return { ...deleteCluster(db, req.id), backupFileName: backup.fileName }
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.clustersCopyPrevious, (req) => copyPreviousClusters(db, req.territoryId), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.clustersExport,
+    async (req, event) => {
+      const detail = getClusterDetail(db, req.territoryId)
+      const safeCode = detail.territory.code.replace(/[^A-Za-z0-9._-]/g, '_')
+      const filePath = await askSavePath(event, 'Export clusters to Excel', `RTM-Clusters-${safeCode}-${stamp()}.xlsx`)
+      if (!filePath) return cancelled
+      // Read again after the dialog closes, so the file reflects the data at the moment of saving.
+      return { cancelled: false, filePath, rowCount: await writeClusterWorkbook(getClusterDetail(db, req.territoryId), filePath) }
     },
     isTrustedSender
   )
