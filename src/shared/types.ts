@@ -558,6 +558,8 @@ export interface RouteCustomer {
   frequency: number
   /** Minutes per visit under the plan's settings. */
   visitMinutes: number
+  /** The outlet's cluster in this territory (Outlet Clusters), if any. */
+  clusterCode: string | null
 }
 
 export interface RouteVisit {
@@ -607,6 +609,10 @@ export interface RouteSummaryStats {
 export interface RoutePlanDetail {
   plan: RoutePlanSummary
   settings: RouteSettings
+  /** Number of outlet clusters in the territory now (0 = none made yet). */
+  clusterCount: number
+  /** Clusters whose outlets are visited on more than one weekday (2–3 visits a week outlets ignored). */
+  clustersOnSeveralDays: { code: string; weekdays: number[] }[]
   territory: Territory
   customers: RouteCustomer[]
   visits: RouteVisit[]

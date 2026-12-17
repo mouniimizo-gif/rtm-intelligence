@@ -199,8 +199,20 @@ function toRouteCustomer(c: CustomerRow, settings: RouteSettings): RouteCustomer
     lat: c.lat,
     lng: c.lng,
     frequency: settings.frequency[key],
-    visitMinutes: settings.visitMinutes[key]
+    visitMinutes: settings.visitMinutes[key],
+    clusterCode: null
   }
+}
+
+/** Outlet cluster of each customer in the territory (Outlet Clusters module). */
+function clusterMembership(db: Database.Database, territoryId: number): Map<number, { id: number; code: string }> {
+  const rows = db
+    .prepare(
+      `SELECT m.customer_id, k.id, k.code FROM outlet_cluster_members m JOIN outlet_clusters k ON k.id = m.cluster_id
+       WHERE m.territory_id = ?`
+    )
+    .all(territoryId) as { customer_id: number; id: number; code: string }[]
+  return new Map(rows.map((r) => [r.customer_id, { id: r.id, code: r.code }]))
 }
 
 // ------------------------------------------------------------------ visits
@@ -227,12 +239,19 @@ function writeGenerated(db: Database.Database, planId: number, territoryId: numb
   if (customers.length > ROUTE_LIMITS.maxCustomers) {
     throw new UserFacingError('VALIDATION_ERROR', `This territory has ${customers.length} customers; a journey plan can have at most ${ROUTE_LIMITS.maxCustomers}. Split the territory first.`)
   }
+  const clusterOf = settings.keepClustersTogether ? clusterMembership(db, territoryId) : new Map<number, { id: number; code: string }>()
   const visits = buildJourney(
     customers.map((c) => {
       const key = classKey(c.classification)
-      return { id: c.id, lat: c.lat, lng: c.lng, frequency: settings.frequency[key], minutes: settings.visitMinutes[key] }
+      return { id: c.id, lat: c.lat, lng: c.lng, frequency: settings.frequency[key], minutes: settings.visitMinutes[key], group: clusterOf.get(c.id)?.id ?? null }
     }),
-    { workingDays: settings.workingDays, start: settings.start, returnToStart: settings.returnToStart }
+    {
+      workingDays: settings.workingDays,
+      start: settings.start,
+      returnToStart: settings.returnToStart,
+      keepGroupsTogether: settings.keepClustersTogether,
+      dayLimits: { maxVisits: settings.maxVisitsPerDay, maxMinutes: settings.dayMinutes }
+    }
   )
   db.prepare('DELETE FROM route_plan_visits WHERE route_plan_id = ?').run(planId)
   const insert = db.prepare('INSERT INTO route_plan_visits (route_plan_id, customer_id, week, weekday, sequence, manual) VALUES (?, ?, ?, ?, ?, 0)')
@@ -269,7 +288,8 @@ export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlan
   const eligibleIds = new Set(eligible.map((c) => c.id))
   const extraIds = visitedIds.filter((cid) => !eligibleIds.has(cid))
   const rows = [...eligible, ...customersById(db, extraIds)].sort((a, b) => a.id - b.id)
-  const customers = rows.map((c) => toRouteCustomer(c, settings))
+  const clusterOf = clusterMembership(db, plan.territoryId)
+  const customers = rows.map((c) => ({ ...toRouteCustomer(c, settings), clusterCode: clusterOf.get(c.id)?.code ?? null }))
   const byId = new Map(customers.map((c) => [c.id, c]))
 
   // Day statistics for every working day of the cycle (and any day that has visits).
@@ -326,10 +346,27 @@ export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlan
       }
     : null
 
+  // Clusters whose outlets are visited on more than one weekday (split because too big, or moved by hand).
+  // Outlets visited 2–3 times a week have extra days by design, so they are left out.
+  const clusterDays = new Map<string, Set<number>>()
+  for (const v of visits) {
+    const c = byId.get(v.customerId)
+    if (!c?.clusterCode || c.frequency > ROUTE_CYCLE_WEEKS) continue
+    const set = clusterDays.get(c.clusterCode)
+    if (set) set.add(v.weekday)
+    else clusterDays.set(c.clusterCode, new Set([v.weekday]))
+  }
+  const clustersOnSeveralDays = [...clusterDays.entries()]
+    .filter(([, d]) => d.size > 1)
+    .map(([code, d]) => ({ code, weekdays: [...d].sort((a, b) => settings.workingDays.indexOf(a) - settings.workingDays.indexOf(b)) }))
+    .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }))
+
   return {
     plan,
     settings,
     territory,
+    clustersOnSeveralDays,
+    clusterCount: new Set([...clusterOf.values()].map((k) => k.id)).size,
     customers,
     visits,
     days,

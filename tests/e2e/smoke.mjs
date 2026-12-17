@@ -452,6 +452,19 @@ try {
   await clusterBook.xlsx.readFile(clusterExportPath)
   check(afterManual?.ok && clusterBook.getWorksheet('Clusters')?.rowCount === 1 + afterManual.data.customers.length, 'clusters exported to Excel, one row per outlet')
 
+  // Journey plan that keeps each cluster on one day (new draft; the active one stays).
+  const keepPlan = await page.evaluate(async ({ territoryId, planId }) => {
+    const current = await window.rtm.routes.get(planId)
+    if (!current.ok) return current
+    const created = await window.rtm.routes.create({ territoryId, settings: { ...current.data.settings, keepClustersTogether: true } })
+    return created.ok ? window.rtm.routes.get(created.data.id) : created
+  }, { territoryId: clusterTerritory?.territoryId, planId: routeDraft?.id })
+  // The e2e territory has one big hand-made cluster (all outlets), too big for one day: its parts must be on consecutive days.
+  const consecutive = (k, wd) => k.weekdays.map((d) => wd.indexOf(d)).every((x, i, a) => i === 0 || x === a[i - 1] + 1)
+  check(Boolean(keepPlan?.ok && keepPlan.data.settings.keepClustersTogether && keepPlan.data.clusterCount > 0 &&
+      keepPlan.data.clustersOnSeveralDays.every((k) => consecutive(k, keepPlan.data.settings.workingDays))),
+    `journey plan keeps clusters together; a cluster too big for one day is split over consecutive days (${keepPlan?.ok ? keepPlan.data.clustersOnSeveralDays.map((k) => k.code + ': ' + k.weekdays.length + ' days').join(', ') || 'none split' : '?'})`)
+
   // ---- Coverage Analytics (read-only) ----
   await page.click('nav >> text=Coverage Analytics')
   await page.waitForSelector('text=Covered by journey plans')

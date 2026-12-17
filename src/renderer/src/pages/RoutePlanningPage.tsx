@@ -349,6 +349,26 @@ export function RoutePlanningPage() {
                   {isDraft && <button type="button" className="button button-small" onClick={() => setDialog({ kind: 'regenerate' })}>Regenerate</button>}
                 </div>
               )}
+              {detail.settings.keepClustersTogether && detail.clusterCount === 0 && (
+                <div className="notice notice-warning" role="status"><AlertTriangle size={16} aria-hidden="true" />
+                  <span>“Keep each outlet cluster on the same day” is on, but this territory has no clusters. Make them in <Link to="/clusters">Outlet Clusters</Link>, then regenerate.</span>
+                </div>
+              )}
+              {!detail.settings.keepClustersTogether && detail.clusterCount > 0 && isDraft && !outdated && (
+                <div className="notice" role="note"><Info size={16} aria-hidden="true" />
+                  <span>This territory has {detail.clusterCount} outlet clusters. To visit each cluster on one day, turn on “Keep each outlet cluster on the same day” in <strong>Settings</strong>.</span>
+                </div>
+              )}
+              {detail.settings.keepClustersTogether && detail.clustersOnSeveralDays.length > 0 && (
+                <div className="notice" role="note"><Info size={16} aria-hidden="true" />
+                  <span>
+                    {detail.clustersOnSeveralDays.length === 1 ? '1 cluster is' : `${detail.clustersOnSeveralDays.length} clusters are`} visited on more than one day
+                    (too big for one day, or outlets moved by hand):{' '}
+                    {detail.clustersOnSeveralDays.slice(0, 12).map((k) => `${k.code} (${k.weekdays.map(dayShort).join(', ')})`).join(' · ')}
+                    {detail.clustersOnSeveralDays.length > 12 ? ' …' : ''}
+                  </span>
+                </div>
+              )}
               {s.requiredVisits > s.capacityVisits && (
                 <div className="notice notice-warning" role="status"><AlertTriangle size={16} aria-hidden="true" />
                   <span>The frequencies need {formatNumber(s.requiredVisits)} visits per 4 weeks, but {s.workingDays} working days × {detail.settings.maxVisitsPerDay} visits allow {formatNumber(s.capacityVisits)}. Lower the frequencies, add working days, or split the territory.</span>
@@ -435,6 +455,7 @@ export function RoutePlanningPage() {
                           <dt>Code</dt><dd>{selectedStop.customer.code}</dd>
                           <dt>Class</dt><dd>{selectedStop.customer.classification ?? 'Not classified'}</dd>
                           <dt>Frequency</dt><dd>{frequencyLabel(selectedStop.customer.frequency)}</dd>
+                          {selectedStop.customer.clusterCode && <><dt>Cluster</dt><dd>{selectedStop.customer.clusterCode}</dd></>}
                           <dt>Visit</dt><dd>{selectedStop.customer.visitMinutes} min{selectedStop.visit.manual ? ' · moved manually' : ''}</dd>
                           {selectedStop.customer.address && <><dt>Address</dt><dd dir="auto">{selectedStop.customer.address}</dd></>}
                         </dl>
@@ -458,7 +479,7 @@ export function RoutePlanningPage() {
                             <span className="route-seq">{x.visit.sequence}</span>
                             <span className="territory-row-main">
                               <span dir="auto">{x.customer.name}</span>
-                              <span className="muted small">{x.customer.code} · {x.customer.classification ?? '—'} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}</span>
+                              <span className="muted small">{x.customer.code}{x.customer.clusterCode ? ` · ${x.customer.clusterCode}` : ''} · {x.customer.classification ?? '—'} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}</span>
                             </span>
                           </button>
                         </li>
@@ -478,7 +499,7 @@ export function RoutePlanningPage() {
       )}
       {dialog?.kind === 'settings' && detail && (
         <RouteSettingsDialog title={`Journey plan settings – ${detail.plan.territoryCode} v${detail.plan.version}`} initial={detail.settings}
-          editable={isDraft && !outdated} submitLabel="Save and regenerate"
+          editable={isDraft && !outdated} submitLabel="Save and regenerate" clusterCount={detail.clusterCount}
           intro={isDraft ? `Saving regenerates the whole plan${detail.visits.some((v) => v.manual) ? '; outlets you moved by hand are planned again automatically' : ''}.` : undefined}
           onClose={() => setDialog(null)} onSubmit={saveSettings} />
       )}

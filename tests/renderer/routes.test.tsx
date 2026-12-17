@@ -37,11 +37,13 @@ const OVERVIEW = (plans: RoutePlanSummary[]): RouteOverview => ({
 const settings = { ...DEFAULT_ROUTE_SETTINGS, workingDays: [6, 0] }
 const customer = (id: number, cls: 'A' | 'B' | null) => ({
   id, code: `C${id}`, name: `Outlet ${id}`, classification: cls, status: 'active' as const, typeName: 'Kiosk', address: null, district: null,
-  lat: 30 + id / 100, lng: 31, frequency: cls === 'A' ? 4 : 1, visitMinutes: 20
+  lat: 30 + id / 100, lng: 31, frequency: cls === 'A' ? 4 : 1, visitMinutes: 20, clusterCode: null as string | null
 })
 const DETAIL = (p: RoutePlanSummary): RoutePlanDetail => ({
   plan: p,
   settings,
+  clusterCount: 0,
+  clustersOnSeveralDays: [],
   territory: { id: 1, planId: 1, code: 'T01', name: 'جنوب الجيزة', ownerName: 'Ahmed', color: '#257de0', notes: null, geometry: null, copiedFromId: null, createdAt: '', updatedAt: '' },
   customers: [customer(1, 'A'), customer(2, 'B'), customer(3, null)],
   visits: [
@@ -155,5 +157,19 @@ describe('RoutePlanningPage', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!)
     fireEvent.click(screen.getByRole('button', { name: /New version/ }))
     await waitFor(() => expect(api.routes.createVersion).toHaveBeenCalledWith(5))
+  })
+})
+
+describe('keep clusters together setting', () => {
+  it('can be switched on in the settings dialog and is saved with the plan settings', async () => {
+    installMockApi()
+    const { RouteSettingsDialog } = await import('../../src/renderer/src/components/routes/RouteSettingsDialog')
+    const onSubmit = vi.fn(async () => null)
+    render(<RouteSettingsDialog title="Settings" initial={DEFAULT_ROUTE_SETTINGS} editable submitLabel="Save" clusterCount={4} onClose={() => {}} onSubmit={onSubmit} />)
+    expect(screen.getByText(/this territory has 4/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /Keep each outlet cluster on the same day/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    expect((onSubmit.mock.calls[0] as unknown[])[0]).toMatchObject({ keepClustersTogether: true })
   })
 })

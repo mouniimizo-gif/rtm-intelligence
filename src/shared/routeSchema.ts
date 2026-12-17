@@ -66,7 +66,12 @@ export const routeSettingsSchema = z
     /** Where the salesman starts the day (home or depot). Optional. */
     start: routeStartSchema.nullable(),
     /** Count the way back to the start point in the day's distance. */
-    returnToStart: z.boolean()
+    returnToStart: z.boolean(),
+    /**
+     * Keep the outlets of each outlet cluster on the same weekday (one block). A cluster too big
+     * for one day is split across consecutive days. Missing in plans saved before v0.10 = false.
+     */
+    keepClustersTogether: z.boolean().optional().default(false)
   })
   .strict()
   .superRefine((s, ctx) => {
@@ -93,7 +98,8 @@ export const DEFAULT_ROUTE_SETTINGS: RouteSettings = {
   dayMinutes: 420,
   includeProspects: false,
   start: null,
-  returnToStart: false
+  returnToStart: false,
+  keepClustersTogether: false
 }
 
 export const routeNotesSchema = z
