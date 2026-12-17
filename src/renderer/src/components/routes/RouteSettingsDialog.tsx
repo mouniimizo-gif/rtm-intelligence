@@ -19,13 +19,15 @@ interface Props {
   /** Shown above the form, e.g. that saving regenerates the plan. */
   intro?: string
   submitLabel: string
+  /** Outlet clusters in the territory now (to explain the "keep clusters together" option); unknown = undefined. */
+  clusterCount?: number
   onClose: () => void
   /** Returns an error message, or null when saved. */
   onSubmit?: (settings: RouteSettings) => Promise<string | null>
 }
 
 /** Journey plan settings: working days, visit frequency and duration by class, daily limits and the start point. */
-export function RouteSettingsDialog({ title, initial, editable, intro, submitLabel, onClose, onSubmit }: Props) {
+export function RouteSettingsDialog({ title, initial, editable, intro, submitLabel, clusterCount, onClose, onSubmit }: Props) {
   const [s, setS] = useState<RouteSettings>(() => structuredClone(initial))
   const [startText, setStartText] = useState(initial.start ? `${initial.start.lat}, ${initial.start.lng}` : '')
   const [startLabel, setStartLabel] = useState(initial.start?.label ?? '')
@@ -130,6 +132,16 @@ export function RouteSettingsDialog({ title, initial, editable, intro, submitLab
         <label className="checkbox-row span-2">
           <input type="checkbox" checked={s.includeProspects} disabled={disabled} onChange={(e) => setS((x) => ({ ...x, includeProspects: e.target.checked }))} />
           Also plan visits to prospects (active customers are always planned; inactive and closed ones never)
+        </label>
+        <label className="checkbox-row span-2">
+          <input type="checkbox" checked={s.keepClustersTogether} disabled={disabled} onChange={(e) => setS((x) => ({ ...x, keepClustersTogether: e.target.checked }))} />
+          <span>
+            Keep each outlet cluster on the same day
+            <span className="muted small" style={{ display: 'block' }}>
+              Clusters are made in Outlet Clusters{clusterCount === 0 ? ' (this territory has none yet)' : clusterCount ? ` (this territory has ${clusterCount})` : ''}. A cluster with more
+              visits or minutes than one day allows is split across consecutive days. Outlets not in a cluster are planned as usual.
+            </span>
+          </span>
         </label>
       </form>
     </Modal>

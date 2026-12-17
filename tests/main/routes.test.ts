@@ -306,3 +306,61 @@ describe('journey plans (database)', () => {
     expect(text).toMatch(/Ahmed/)
   })
 })
+
+describe('keeping outlet clusters together', () => {
+  const daysOf = (visits: { customerId: number; weekday: number }[], ids: number[]) => new Set(visits.filter((v) => ids.includes(v.customerId)).map((v) => v.weekday))
+
+  it('changes nothing when the option is off (existing plans regenerate the same)', () => {
+    const customers = randomCustomers(90, 4).map((c, i) => ({ ...c, group: Math.floor(i / 7) }))
+    const plain = buildJourney(randomCustomers(90, 4), { workingDays: SAT_THU, start: null, returnToStart: false })
+    expect(buildJourney(customers, { workingDays: SAT_THU, start: null, returnToStart: false })).toEqual(plain)
+    expect(buildJourney(customers, { workingDays: SAT_THU, start: null, returnToStart: false, keepGroupsTogether: false })).toEqual(plain)
+  })
+
+  it('puts every cluster on one weekday', () => {
+    // Clusters of 7 neighbouring outlets (sorted by longitude so groups are compact).
+    const sorted = randomCustomers(120, 6).sort((a, b) => a.lng - b.lng || a.id - b.id)
+    const customers = sorted.map((c, i) => ({ ...c, group: Math.floor(i / 7) }))
+    const visits = buildJourney(customers, { workingDays: SAT_THU, start: null, returnToStart: false, keepGroupsTogether: true, dayLimits: { maxVisits: 25, maxMinutes: 420 } })
+    for (let g = 0; g <= Math.floor(119 / 7); g++) {
+      const ids = customers.filter((c) => c.group === g).map((c) => c.id)
+      expect(daysOf(visits, ids).size).toBe(1)
+    }
+    // Every customer is still planned with its frequency.
+    for (const c of customers) expect(visits.filter((v) => v.customerId === c.id)).toHaveLength(c.frequency)
+  })
+
+  it('splits a cluster that is too big for one day across consecutive days', () => {
+    const r = rng(3)
+    // One big weekly cluster of 30 outlets (30 visits a week on its day) and 60 single outlets.
+    const big = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, lat: 30.05 + r() * 0.01, lng: 31.05 + r() * 0.01, frequency: 4, minutes: 10, group: 1 }))
+    const rest = randomCustomers(60, 8).map((c) => ({ ...c, id: c.id + 100, frequency: 1 }))
+    const visits = buildJourney([...big, ...rest], { workingDays: SAT_THU, start: null, returnToStart: false, keepGroupsTogether: true, dayLimits: { maxVisits: 12, maxMinutes: 420 } })
+    const days = [...daysOf(visits, big.map((c) => c.id))].map((d) => SAT_THU.indexOf(d)).sort((a, b) => a - b)
+    expect(days).toHaveLength(3) // 30 visits / 12 per day → 3 parts
+    expect(days[2] - days[0]).toBe(2) // consecutive
+  })
+
+  it('uses the territory clusters when the setting is on, and reports clusters on several days', async () => {
+    const { autoSplit } = await import('../../src/main/db/repositories/clusters')
+    const { db, west } = setup(60)
+    autoSplit(db, { territoryId: west.id, targetSize: 7, mode: 'unclustered', includeProspects: false })
+    const plan = createRoutePlan(db, { territoryId: west.id, settings: settings({ keepClustersTogether: true }) })
+    const d = getRoutePlanDetail(db, plan.id)
+    expect(d.clusterCount).toBe(9)
+    expect(d.customers.every((c) => c.clusterCode !== null)).toBe(true)
+    expect(d.clustersOnSeveralDays).toEqual([])
+    // Off: clusters are spread like before and reported only as information.
+    const off = createRoutePlan(db, { territoryId: west.id, settings: settings({ keepClustersTogether: false }) })
+    expect(getRoutePlanDetail(db, off.id).settings.keepClustersTogether).toBe(false)
+    // Excel has the cluster of each visit.
+    const ws = buildRouteWorkbook(d).getWorksheet('Journey plan')!
+    expect(ws.getRow(1).getCell(15).value).toBe('Cluster')
+    expect(String(ws.getRow(2).getCell(15).value)).toMatch(/^C\d+$/)
+  })
+
+  it('reads plans saved before this option as "off"', () => {
+    const { keepClustersTogether: _k, ...old } = DEFAULT_ROUTE_SETTINGS
+    expect(routeSettingsSchema.parse(old).keepClustersTogether).toBe(false)
+  })
+})

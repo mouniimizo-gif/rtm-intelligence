@@ -30,6 +30,8 @@ export interface EngineCustomer extends LatLng {
   frequency: number
   /** Minutes per visit. */
   minutes: number
+  /** Outlet cluster the customer belongs to (used when `keepGroupsTogether` is set). */
+  group?: number | null
 }
 
 export interface EngineOptions {
@@ -37,6 +39,13 @@ export interface EngineOptions {
   workingDays: number[]
   start: LatLng | null
   returnToStart: boolean
+  /**
+   * Keep customers with the same `group` on one beat day. A group bigger than one day's limits
+   * is cut into parts that go to consecutive days.
+   */
+  keepGroupsTogether?: boolean
+  /** Limits of one day, used to decide when a group is too big: visits and visit minutes. */
+  dayLimits?: { maxVisits: number; maxMinutes: number }
 }
 
 export interface PlannedVisit {
@@ -73,6 +82,8 @@ interface Pt {
   x: number
   y: number
   load: number
+  /** Stays in the group the sweep gave it (parts of a split cluster, so they stay on consecutive days). */
+  fixed?: boolean
 }
 
 /** Local flat projection in km around a reference point (accurate enough within a territory). */
@@ -150,12 +161,15 @@ export function balancedClusters(pts: Pt[], k: number, centre: { x: number; y: n
       const regret = order.length > 1 ? order[1].d - order[0].d : 0
       return { p, order, regret }
     })
-    prefs.sort((u, v) => v.regret - u.regret || u.p.index - v.p.index)
+    // Fixed points keep their group and are placed first; the rest choose by regret.
+    prefs.sort((u, v) => Number(Boolean(v.p.fixed)) - Number(Boolean(u.p.fixed)) || v.regret - u.regret || u.p.index - v.p.index)
     const loads = new Array<number>(k).fill(0)
     const next: Pt[][] = Array.from({ length: k }, () => [])
     let changed = false
     for (const { p, order } of prefs) {
-      const choice = order.find((o) => loads[o.gi] + p.load <= capacity) ?? order.reduce((best, o) => (loads[o.gi] < loads[best.gi] ? o : best))
+      const choice = p.fixed
+        ? { gi: current.get(p.index)!, d: 0 }
+        : order.find((o) => loads[o.gi] + p.load <= capacity) ?? order.reduce((best, o) => (loads[o.gi] < loads[best.gi] ? o : best))
       next[choice.gi].push(p)
       loads[choice.gi] += p.load
       if (current.get(p.index) !== choice.gi) changed = true
@@ -177,6 +191,46 @@ export function balancedClusters(pts: Pt[], k: number, centre: { x: number; y: n
     .map((g, i) => ({ g, i, a: g.length ? angle(centroid(g)) : Infinity }))
     .sort((u, v) => u.a - v.a || u.i - v.i)
     .map((x) => x.g.sort((a, b) => a.index - b.index))
+}
+
+// ------------------------------------------------------------------ clusters as day blocks
+
+/** Weekly visits on the beat day (2–3 visits a week count once here, like the load). */
+const weeklyVisits = (c: EngineCustomer) => Math.min(c.frequency, ROUTE_CYCLE_WEEKS) / ROUTE_CYCLE_WEEKS
+
+/**
+ * Beats when groups (outlet clusters) are kept together: each group becomes one unit at its
+ * middle; customers without a group are units of their own. A group whose average day would
+ * exceed the day limits is cut into the fewest equal parts that fit; the parts sit at the same
+ * spot, one after the other in the sweep, and are fixed there, so they land on consecutive days.
+ */
+function groupedBeats(pts: Pt[], visited: EngineCustomer[], days: number, centre: { x: number; y: number }, limits: { maxVisits: number; maxMinutes: number }): Pt[][] {
+  const byGroup = new Map<number, Pt[]>()
+  const units: { pt: Pt; members: Pt[] }[] = []
+  for (const p of pts) {
+    const g = visited[p.index].group
+    if (g === null || g === undefined) units.push({ pt: { ...p }, members: [p] })
+    else {
+      const list = byGroup.get(g)
+      if (list) list.push(p)
+      else byGroup.set(g, [p])
+    }
+  }
+  for (const g of [...byGroup.keys()].sort((a, b) => a - b)) {
+    const members = byGroup.get(g)!
+    const mid = centroid(members)
+    const load = members.reduce((s, p) => s + p.load, 0)
+    const visits = members.reduce((s, p) => s + weeklyVisits(visited[p.index]), 0)
+    const parts = Math.max(1, Math.ceil(Math.max(load / Math.max(1, limits.maxMinutes), visits / Math.max(1, limits.maxVisits)) - 1e-9))
+    const pieces = parts === 1 ? [members] : splitByLoad(sweepOrder(members, mid), parts).filter((x) => x.length > 0)
+    for (const piece of pieces) {
+      units.push({ pt: { index: 0, x: mid.x, y: mid.y, load: piece.reduce((s, p) => s + p.load, 0), fixed: pieces.length > 1 }, members: piece })
+    }
+  }
+  // Unit indexes in a stable order (ties in the sweep keep the parts of a group together, in order).
+  units.forEach((u, i) => (u.pt.index = i))
+  const beats = balancedClusters(units.map((u) => u.pt), days, centre)
+  return beats.map((beat) => beat.flatMap((u) => units[u.index].members).sort((a, b) => a.index - b.index))
 }
 
 // ------------------------------------------------------------------ sequencing
@@ -282,7 +336,10 @@ export function buildJourney(customers: EngineCustomer[], options: EngineOptions
     load: c.minutes * (Math.min(c.frequency, ROUTE_CYCLE_WEEKS) / ROUTE_CYCLE_WEEKS)
   }))
   const centre = options.start ? { x: 0, y: 0 } : centroid(pts)
-  const beats = balancedClusters(pts, D, centre)
+  const grouped = options.keepGroupsTogether && visited.some((c) => c.group !== null && c.group !== undefined)
+  const beats = grouped
+    ? groupedBeats(pts, visited, D, centre, options.dayLimits ?? { maxVisits: Infinity, maxMinutes: Infinity })
+    : balancedClusters(pts, D, centre)
 
   // (week, dayIndex) → customer indexes
   const slots = new Map<string, number[]>()

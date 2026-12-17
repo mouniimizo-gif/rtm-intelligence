@@ -21,6 +21,7 @@ territories, beat planning, route planning and coverage analytics.
 | Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
 | Settings & Backup: backup list, manual backups, safe restore, automatic daily backup, database information and check, customer types, map background | ✅ Built |
 | Auto Allocation: split outlets into balanced, compact territories (by visit workload, outlet count or potential), salesmen and key-account pins kept from the active plan, saved as a draft to review | ✅ Built |
+| Route Planning option: keep each outlet cluster on the same day (too-big clusters split over consecutive days) | ✅ Built |
 | Outlet Clusters: cut a territory into small groups of nearby outlets (any size, e.g. 6–7), automatically or by hand on the map / list, move / remove / rename / colour / lock, copy to the next territory plan version, Excel export | ✅ Built |
 | Outlet colours on the map: click a legend colour in the Geographic Explorer to change it | ✅ Built |
 
@@ -284,6 +285,12 @@ the territory's *salesman / owner* is the salesman. Activate a territory plan fi
      B every 2 weeks, C and unclassified every 4 weeks.
    - **Minutes per visit** by class, **max visits per day** and **visit time per day**
      (time at outlets only – travel time is not estimated).
+   - **Keep each outlet cluster on the same day** (off by default): uses the clusters made in
+     *Outlet Clusters* as day blocks. A cluster too big for one day (more visits than *max visits
+     per day* or more minutes than *visit time per day*, on an average week) is split into the
+     fewest parts that fit, on consecutive days. Outlets not in a cluster are planned as usual.
+     Each visit shows its cluster (also in the Excel export), and the plan lists clusters that
+     ended up on more than one day.
    - Optional **start point** (home or depot, as `latitude, longitude`) and whether the way back
      counts in the day's distance. Optionally include **prospects** (active outlets are always
      planned; inactive and closed ones never).
@@ -339,8 +346,9 @@ red ring until you remove them. When a new territory plan version is activated, 
 stay as read-only history; open the territory in the new plan and click **Copy clusters from
 previous plan** (outlets still in the territory keep their cluster, names and colours).
 
-Clusters do not feed Route Planning yet: the journey plan engine still makes its own day areas.
-Using clusters as day blocks in journey plans is the next step.
+**Clusters in journey plans:** in Route Planning → **Settings**, tick *Keep each outlet cluster
+on the same day* and regenerate. Each cluster is then planned as one block on one weekday; a
+cluster with more visits or minutes than one day allows is split across consecutive days.
 
 **Colours:** territory colours are changed in Territory Management (edit a territory, also in the
 active plan). Outlet colours on the Geographic Explorer map are changed by clicking the colour dot

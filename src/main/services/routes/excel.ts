@@ -42,7 +42,8 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
     { header: 'District', key: 'district', width: 18 },
     { header: 'Latitude', key: 'lat', width: 12, style: { numFmt: '0.000000' } },
     { header: 'Longitude', key: 'lng', width: 12, style: { numFmt: '0.000000' } },
-    { header: 'Straight-line km from previous stop', key: 'km', width: 18, style: { numFmt: '0.0' } }
+    { header: 'Straight-line km from previous stop', key: 'km', width: 18, style: { numFmt: '0.0' } },
+    { header: 'Cluster', key: 'cluster', width: 10 }
   ]
   styleHeader(ws)
   const ordered = [...visits].sort(
@@ -70,7 +71,8 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
       district: c.district ?? '',
       lat: c.lat,
       lng: c.lng,
-      km: prev ? Math.round(haversineKm(prev, c) * 10) / 10 : null
+      km: prev ? Math.round(haversineKm(prev, c) * 10) / 10 : null,
+      cluster: c.clusterCode ?? ''
     })
     prev = c
   }
@@ -106,6 +108,7 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
     ['Visit minutes A / B / C / unclassified', (['A', 'B', 'C', 'none'] as const).map((k) => settings.visitMinutes[k]).join(' / ')],
     ['Max visits per day', settings.maxVisitsPerDay],
     ['Visit time per day (minutes)', settings.dayMinutes],
+    ['Keep each outlet cluster on the same day', settings.keepClustersTogether ? 'Yes' : 'No'],
     ['Start point', settings.start ? `${settings.start.label || 'Start'} (${settings.start.lat}, ${settings.start.lng})` : 'None'],
     ['Customers planned', summary.plannedCustomers],
     ['Visits per 4 weeks', summary.visitsPerCycle],

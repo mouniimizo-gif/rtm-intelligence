@@ -250,7 +250,7 @@ Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or 
   label per cluster, click to toggle selection, box selection with capture-phase DOM listeners
   (native drag start is cancelled). Colour pickers save after 400 ms of no change.
 - **Export**: ExcelJS in main (*Clusters*, *Summary*, *About*), temp file + rename.
-- Route Planning does not read clusters yet.
+- Route Planning reads clusters when the journey plan setting `keepClustersTogether` is on (see below).
 
 ## Route Planning (journey plans)
 
@@ -268,6 +268,15 @@ Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or 
   2–3 visits a week add days spread evenly across the week. Each day is ordered **nearest
   neighbour + 2-opt** (open path, or a loop back to the start point). Deterministic (ties by id).
   3,000 customers generate in well under a second.
+- **Clusters as day blocks** (`keepClustersTogether`, optional in the settings JSON, missing =
+  false so older plans regenerate exactly as before): each outlet cluster becomes one unit at its
+  load-weighted middle with the summed load; outlets without a cluster stay single units. A cluster
+  whose average day would exceed `maxVisitsPerDay` (weekly visits) or `dayMinutes` (weekly load) is
+  cut by sweep into the fewest equal-load parts that fit; the parts share the cluster's position
+  (consecutive in the sweep) and are *fixed* to the group the sweep gives them, so they land on
+  consecutive days. Weeks and visit order inside a day are unchanged. The detail lists clusters
+  visited on more than one weekday (`clustersOnSeveralDays`; 2–3-times-a-week outlets ignored) and
+  each customer's `clusterCode`; the Excel export has a *Cluster* column.
 - **Distances** are haversine (straight-line) km and are labelled as such everywhere. No travel
   time is estimated. `routingServiceUrl` in settings is reported but not used yet.
 - **Versions** mirror territory plans: drafts are generated, regenerated and edited (move a
