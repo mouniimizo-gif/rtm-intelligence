@@ -224,7 +224,7 @@ export class RoadService implements RoadDistances {
 
     // Everything the engine reads is given relative to its working folder (the app itself may be
     // installed in a folder with Arabic letters).
-    fs.cpSync(path.join(this.opts.engineDir, 'profiles'), path.join(full, 'profiles'), { recursive: true })
+    await fs.promises.cp(path.join(this.opts.engineDir, 'profiles'), path.join(full, 'profiles'), { recursive: true })
     const threads = String(Math.max(1, os.availableParallelism() - 1))
     await this.runEngine('extract', full, 'osrm-extract', ['--threads', threads, '--data_version', 'osmosis', '--profile', 'profiles/car.lua', 'map.osm.pbf'])
     fs.rmSync(pbf)

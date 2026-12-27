@@ -54,7 +54,8 @@ try {
   fs.rmSync(target, { recursive: true, force: true })
   fs.mkdirSync(target, { recursive: true })
   for (const f of EXES) fs.copyFileSync(path.join(programs, f), path.join(target, f))
-  fs.cpSync(path.join(pkg, 'profiles'), path.join(target, 'profiles'), { recursive: true })
+  // Not cpSync: in Node.js 22 on Windows it mishandles folders with Arabic letters.
+  await fs.promises.cp(path.join(pkg, 'profiles'), path.join(target, 'profiles'), { recursive: true })
   fs.copyFileSync(path.join(pkg, 'LICENSE.TXT'), path.join(target, 'LICENSE.TXT'))
   // Microsoft's C++ runtime, placed next to the programs so a PC without it can run them too.
   const missing = RUNTIME.filter((dll) => {

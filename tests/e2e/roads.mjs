@@ -19,19 +19,21 @@ const SAMPLE = 'https://raw.githubusercontent.com/valhalla/valhalla/master/test/
 const [lat, lng] = (process.env.RTM_CENTRE ?? '52.0907,5.1214').split(',').map(Number)
 const userData = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rtm-roads-')), 'مستخدم تجربة')
 fs.mkdirSync(userData)
-// The app may be installed under an Arabic user name too: run the engine from such a folder.
-const engine = path.join(path.dirname(userData), 'محرك الطرق')
-fs.cpSync(process.env.RTM_ENGINE_DIR ?? path.join(root, 'resources', 'road-engine'), engine, { recursive: true })
-// On Windows the road files then go to ProgramData; use a throw-away one.
-const programData = path.join(path.dirname(userData), 'ProgramData')
-fs.mkdirSync(programData)
-const roadsDir = process.platform === 'win32' ? path.join(programData, 'RTM Intelligence', 'roads') : path.join(userData, 'roads')
-
 const failures = []
 const check = (cond, msg) => {
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`)
   if (!cond) failures.push(msg)
 }
+
+// The app may be installed under an Arabic user name too: run the engine from such a folder.
+const engine = path.join(path.dirname(userData), 'محرك الطرق')
+// Not cpSync: in Node.js 22 on Windows it mishandles folders with Arabic letters.
+await fs.promises.cp(process.env.RTM_ENGINE_DIR ?? path.join(root, 'resources', 'road-engine'), engine, { recursive: true })
+// On Windows the road files then go to ProgramData; use a throw-away one.
+const programData = path.join(path.dirname(userData), 'ProgramData')
+fs.mkdirSync(programData)
+check(fs.existsSync(path.join(engine, 'profiles', 'car.lua')), 'road engine copied to a folder with Arabic letters')
+const roadsDir = process.platform === 'win32' ? path.join(programData, 'RTM Intelligence', 'roads') : path.join(userData, 'roads')
 
 let mapFile = process.env.RTM_MAP_FILE
 if (!mapFile) {
