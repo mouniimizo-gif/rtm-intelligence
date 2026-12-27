@@ -17,7 +17,7 @@ territories, beat planning, route planning and coverage analytics.
 | Excel Import / Export: template, preview, validation, duplicates, error report, export | ✅ Built |
 | Geographic Explorer: map of customers, clusters, colour by type/class/status, shared filters, details, boundary import, tile settings | ✅ Built |
 | Territory Management: draw / edit territories, salesman, colours, versioned plans (draft / active / archived), point-in-polygon assignment, overlaps, manual pins, assignment history | ✅ Built |
-| Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order (straight-line), manual moves, versions, Excel export | ✅ Built |
+| Route Planning: journey plans per salesman – visit frequency by class, day-of-week beats over 4 weeks, workload balance, visit order and km by road (straight-line until roads are downloaded), manual moves, versions, Excel export | ✅ Built |
 | Coverage Analytics: coverage by territory / governorate / district / type / class, reason for every uncovered outlet, potential gap, Excel export | ✅ Built |
 | Settings & Backup: backup list, manual backups, safe restore, automatic daily backup, database information and check, customer types, map background | ✅ Built |
 | Auto Allocation: split outlets into balanced, compact territories (by visit workload, outlet count or potential), salesmen and key-account pins kept from the active plan, saved as a draft to review | ✅ Built |
@@ -106,11 +106,16 @@ Tip: in VS Code use **File → Open Folder → D:\MTM\RTM-Intelligence**, then
 | `npm test` | Unit tests: database schema, migrations and upgrade, backups, customers, Excel import/export (incl. a 10,000-row file), IPC security, UI components |
 | `npm run build` | Production build into `out/` |
 | `npm run test:e2e` | Starts the built app with a temporary empty database and checks the window, security settings, IPC, dashboard, adding a customer, an Excel import (250 rows) and export. Saves screenshots to `test-results/` |
+| `node tests/e2e/roads.mjs` | Road distances with the real engine and a small sample map (after `npm run build` and `npm run roads:engine`) |
 | `npm run test:all` | All of the above in order |
 
 The tests never touch your real database.
 
 ## 5. Build the Windows installer
+
+This also fetches the road engine (OSRM, about 18 MB, checked against a fixed fingerprint) into
+`resources\road-engine`. To use road distances with `npm run dev`, fetch it once yourself with
+`npm run roads:engine`.
 
 ```powershell
 npm run dist:win
@@ -300,7 +305,8 @@ the territory's *salesman / owner* is the salesman. Activate a territory plan fi
      weeks 1 + 3 and 2 + 4, *every 4 weeks* outlets into weeks 1–4, so every week has about the
      same work; *twice / 3 times a week* outlets get extra days spread over the week;
    - each day's visits are put in a short order (nearest first, then improved).
-3. Check the **4-week calendar**: visits, minutes and **straight-line km** per day. Days over
+3. Check the **4-week calendar**: visits, minutes and **km** per day (road km once roads
+   are downloaded, see *Road distances*; straight-line km before that). Days over
    the limits are red; a warning appears when the frequencies need more visits than the days
    allow. Click a day to see its route on the map (numbered stops) and the ordered list.
 4. In a draft, click an outlet → **Move to another day** (all weeks; both days are re-ordered).
@@ -398,12 +404,32 @@ Sidebar → System → **Settings & Backup**.
   check) and **Open data folder**.
 - **Customer types** and **Map background** can also be changed here.
 
+## Road distances
+
+Settings & Backup → **Road distances** → **Update roads**. The app downloads the latest free
+OpenStreetMap roads of **all Egypt** (about 200 MB) and prepares them on this PC. That takes several
+minutes, needs about **6.5 GB of free memory** and 5 GB of free disk (about 3 GB stay in use).
+Close other programs first; you can keep using the app. Repeat it about once a month.
+
+- Route Planning then shows **road km** per day, per visit and in the Excel export, and new or
+  regenerated drafts are put in a short visit order **by road** (one-way streets count). The split
+  of outlets into days still uses straight-line geography. Active plans keep their order.
+- Km are for the fastest route by car, without traffic. Travel time is not estimated.
+- Where no road route exists (an island, a closed area, an outlet more than 1 km from a road, or
+  wrong coordinates) the straight-line km is used and marked.
+- Everything is calculated on this PC: outlet locations are not sent anywhere.
+- A failed or cancelled update changes nothing; the previous roads stay in use.
+- Check about 10 real trips before you rely on the numbers: roads may be missing in new areas.
+- Territories, Auto Allocation and Outlet Clusters still use straight-line distance.
+- Road data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+
 ## Where is my data?
 
 | What | Location |
 |---|---|
 | Database | `%APPDATA%\RTM Intelligence\data\rtm.db` |
 | Backups | `%APPDATA%\RTM Intelligence\backups\` |
+| Prepared roads (can be downloaded again) | `%APPDATA%\RTM Intelligence\roads\` |
 
 Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it.
 
@@ -434,9 +460,8 @@ Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it
 - **Territories:** assignment is by location only (point-in-polygon), not by road access.
   Auto Allocation balances workload on straight-line geography: it does not know about roads,
   the Nile, canals or desert, so check the draft on the map before activating it.
-- **Routing:** journey plan distances are **straight-line** distances between outlets (labelled
-  as such everywhere, including the Excel export); they are shorter than road distances. The app
-  does not estimate travel time. Road distances will need a routing service (not built yet).
+- **Routing:** journey plan km are road distances only after **Update roads**; before that they are
+  straight-line distances (labelled as such). There is no traffic or travel time.
 
 ## Project structure
 

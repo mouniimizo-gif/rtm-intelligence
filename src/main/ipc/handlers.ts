@@ -4,7 +4,7 @@ import { app, BrowserWindow, dialog, shell, type IpcMainInvokeEvent } from 'elec
 import type Database from 'better-sqlite3'
 import { APP_NAME, BOUNDARY_LIMITS } from '@shared/constants'
 import { IPC_CHANNELS } from '@shared/ipc-contract'
-import type { RestoreOutcome, SaveFileResult } from '@shared/types'
+import type { RestoreOutcome, RoutePlanSummary, SaveFileResult } from '@shared/types'
 import { getDashboardSummary } from '../db/repositories/dashboard'
 import { createCustomerType, listCustomerTypes, updateCustomerType } from '../db/repositories/customerTypes'
 import {
@@ -50,6 +50,8 @@ import {
 } from '../db/repositories/routes'
 import { generateAutoPlan, getAllocationInfo } from '../services/territories/allocation'
 import { writeRouteWorkbook } from '../services/routes/excel'
+import { orderByRoads, withRoadKm } from '../services/roads/journey'
+import type { RoadService } from '../services/roads/service'
 import { computeCoverage, getCoverageReport } from '../db/repositories/coverage'
 import { writeCoverageWorkbook } from '../services/coverage/excel'
 import {
@@ -81,6 +83,7 @@ export interface HandlerContext {
   preMigrationBackup: string | null
   lastRestore: RestoreOutcome | null
   autoBackup: string | null
+  roads: RoadService
   isTrustedSender: SenderCheck
 }
 
@@ -110,7 +113,7 @@ async function askOpenPath(event: IpcMainInvokeEvent, title: string, filters = X
 }
 
 export function registerIpcHandlers(ctx: HandlerContext): void {
-  const { db, isTrustedSender } = ctx
+  const { db, roads, isTrustedSender } = ctx
   const excel = new CustomerExcelService(db, ctx.backupDir)
   const cancelled: SaveFileResult = { cancelled: true }
 
@@ -288,12 +291,29 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
 
   // ---- route planning (journey plans) ----
   registerHandler(IPC_CHANNELS.routesOverview, () => getRouteOverview(db), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesGet, (req) => getRoutePlanDetail(db, req.id), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesCreate, (req) => createRoutePlan(db, req), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesUpdate, (req) => updateRoutePlan(db, req), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesGenerate, (req) => generateRoutePlan(db, req.id), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesMoveCustomer, (req) => moveCustomerDay(db, req), isTrustedSender)
-  registerHandler(IPC_CHANNELS.routesCreateVersion, (req) => createRouteVersion(db, req.fromId), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesGet, (req) => withRoadKm(getRoutePlanDetail(db, req.id), roads), isTrustedSender)
+  // Plans are made with straight-line distances first; the days are then re-ordered by road km
+  // when a road map is available.
+  const byRoads = async (plan: RoutePlanSummary, weekdays?: number[]): Promise<RoutePlanSummary> => {
+    await orderByRoads(db, roads, plan.id, weekdays)
+    return plan
+  }
+  registerHandler(IPC_CHANNELS.routesCreate, (req) => byRoads(createRoutePlan(db, req)), isTrustedSender)
+  registerHandler(
+    IPC_CHANNELS.routesUpdate,
+    async (req) => {
+      const plan = updateRoutePlan(db, req)
+      return req.settings ? byRoads(plan) : plan // notes alone never change the visits
+    },
+    isTrustedSender
+  )
+  registerHandler(IPC_CHANNELS.routesGenerate, (req) => byRoads(generateRoutePlan(db, req.id)), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesMoveCustomer, (req) => byRoads(moveCustomerDay(db, req), [req.fromWeekday, req.toWeekday]), isTrustedSender)
+  registerHandler(IPC_CHANNELS.routesCreateVersion, (req) => {
+      const outdated = getRoutePlan(db, req.fromId).territoryPlanStatus !== 'active'
+      const plan = createRouteVersion(db, req.fromId)
+      return outdated ? byRoads(plan) : plan // a copied plan keeps its order
+    }, isTrustedSender)
   registerHandler(
     IPC_CHANNELS.routesActivate,
     (req) => {
@@ -317,7 +337,7 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
   registerHandler(
     IPC_CHANNELS.routesExport,
     async (req, event) => {
-      const detail = getRoutePlanDetail(db, req.id)
+      const detail = await withRoadKm(getRoutePlanDetail(db, req.id), roads)
       const safeCode = detail.plan.territoryCode.replace(/[^A-Za-z0-9._-]/g, '_')
       const filePath = await askSavePath(event, 'Export journey plan to Excel', `RTM-Journey-${safeCode}-v${detail.plan.version}-${stamp()}.xlsx`)
       if (!filePath) return cancelled
@@ -325,6 +345,11 @@ export function registerIpcHandlers(ctx: HandlerContext): void {
     },
     isTrustedSender
   )
+
+  // ---- road distances ----
+  registerHandler(IPC_CHANNELS.roadsStatus, () => roads.status(), isTrustedSender)
+  registerHandler(IPC_CHANNELS.roadsUpdate, () => roads.startUpdate(), isTrustedSender)
+  registerHandler(IPC_CHANNELS.roadsCancelUpdate, () => roads.cancelUpdate(), isTrustedSender)
 
   // ---- coverage analytics (read-only) ----
   registerHandler(IPC_CHANNELS.coverageGet, (req) => getCoverageReport(db, req.includeProspects), isTrustedSender)

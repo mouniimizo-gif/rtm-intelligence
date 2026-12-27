@@ -195,7 +195,7 @@ describe('journey plans (database)', () => {
     expect(d.summary.requiredVisits).toBe(140)
     expect(d.summary.capacityVisits).toBe(25 * 6 * 4)
     expect(d.changes).toEqual({ missing: [], extra: [] })
-    expect(d.routingServiceConfigured).toBe(false)
+    expect(d.roads).toBeNull()
     expect(d.days.every((x) => x.straightKm >= 0)).toBe(true)
 
     // A customer closes: it is reported as no longer eligible.

@@ -39,6 +39,7 @@ import type {
   MapPointsResult,
   PlanActivationResult,
   PlanAnalysis,
+  RoadStatus,
   RouteActivationResult,
   RouteOverview,
   RoutePlanDetail,
@@ -223,6 +224,9 @@ export const ipcRequestSchemas = {
   [IPC_CHANNELS.routesActivate]: z.object({ id }).strict(),
   [IPC_CHANNELS.routesDeleteDraft]: z.object({ id }).strict(),
   [IPC_CHANNELS.routesExport]: z.object({ id }).strict(),
+  [IPC_CHANNELS.roadsStatus]: z.undefined(),
+  [IPC_CHANNELS.roadsUpdate]: z.undefined(),
+  [IPC_CHANNELS.roadsCancelUpdate]: z.undefined(),
   [IPC_CHANNELS.coverageGet]: coverageQuerySchema,
   [IPC_CHANNELS.coverageExport]: coverageQuerySchema,
   [IPC_CHANNELS.clustersOverview]: z.undefined(),
@@ -319,6 +323,12 @@ export interface IpcContract {
   [IPC_CHANNELS.routesDeleteDraft]: { request: { id: number }; response: { backupFileName: string } }
   /** Shows a Save dialog and writes the journey plan to an Excel file. */
   [IPC_CHANNELS.routesExport]: { request: { id: number }; response: SaveFileResult }
+  /** Road map in use and the running update (the UI asks again every few seconds during an update). */
+  [IPC_CHANNELS.roadsStatus]: { request: undefined; response: RoadStatus }
+  /** Starts downloading and preparing the latest roads of Egypt in the background. */
+  [IPC_CHANNELS.roadsUpdate]: { request: undefined; response: RoadStatus }
+  /** Stops a running update; the roads in use stay as they are. */
+  [IPC_CHANNELS.roadsCancelUpdate]: { request: undefined; response: RoadStatus }
   /** Read-only coverage report: where each outlet in scope stands, by territory, area, type and class. */
   [IPC_CHANNELS.coverageGet]: { request: z.input<typeof coverageQuerySchema>; response: CoverageReport }
   /** Shows a Save dialog and writes the coverage report (with every gap row) to an Excel file. rowCount = gap rows. */
@@ -443,6 +453,11 @@ export interface RtmApi {
     activate(id: number): Res<typeof IPC_CHANNELS.routesActivate>
     deleteDraft(id: number): Res<typeof IPC_CHANNELS.routesDeleteDraft>
     exportToExcel(id: number): Res<typeof IPC_CHANNELS.routesExport>
+  }
+  roads: {
+    status(): Res<typeof IPC_CHANNELS.roadsStatus>
+    update(): Res<typeof IPC_CHANNELS.roadsUpdate>
+    cancelUpdate(): Res<typeof IPC_CHANNELS.roadsCancelUpdate>
   }
   coverage: {
     get(req: Req<typeof IPC_CHANNELS.coverageGet>): Res<typeof IPC_CHANNELS.coverageGet>

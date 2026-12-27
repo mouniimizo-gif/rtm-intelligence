@@ -98,6 +98,11 @@ export function installMockApi(summary: DashboardSummary | Error = EMPTY_SUMMARY
       deleteDraft: vi.fn(),
       exportToExcel: vi.fn()
     },
+    roads: {
+      status: vi.fn(async () => ({ ok: true as const, data: { engineInstalled: true, map: null, update: null, lastError: null, freeMemoryBytes: 9e9, totalMemoryBytes: 16e9, neededMemoryBytes: 7e9 } })),
+      update: vi.fn(),
+      cancelUpdate: vi.fn()
+    },
     coverage: { get: vi.fn(), exportToExcel: vi.fn() },
     clusters: {
       overview: vi.fn(async () => ({ ok: true as const, data: { territoryPlan: null, territories: [] } })),

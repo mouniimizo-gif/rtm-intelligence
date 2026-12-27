@@ -61,7 +61,7 @@ export const MODULES: AppModule[] = [
   {
     id: 'route-planning', label: 'Route Planning', path: '/route-planning', icon: Route, group: 'Execution', status: 'available',
     summary: 'Journey plans: which outlets each salesman visits on which day, and in what order.',
-    plannedFeatures: ['Visit frequency by classification', 'Day-of-week beats over a 4-week cycle', 'Workload balancing per salesman', 'Visit order using straight-line distance', 'Road distance and travel time only when a routing service is configured']
+    plannedFeatures: ['Visit frequency by classification', 'Day-of-week beats over a 4-week cycle', 'Workload balancing per salesman', 'Visit order and km by road (straight-line until roads are downloaded)']
   },
   {
     id: 'coverage', label: 'Coverage Analytics', path: '/coverage', icon: Radar, group: 'Execution', status: 'available',

@@ -378,17 +378,25 @@ export function RoutePlanningPage() {
                 <div className="notice notice-warning" role="status"><WifiOff size={16} aria-hidden="true" /><span>Background map tiles are not loading. The route is still shown.</span></div>
               )}
 
+              {detail.roads && detail.roads.legsWithoutRoad > 0 && (
+                <div className="notice" role="note"><Info size={16} aria-hidden="true" />
+                  <span>* {detail.roads.legsWithoutRoad === 1 ? '1 trip has' : `${formatNumber(detail.roads.legsWithoutRoad)} trips have`} no road route (island, closed area, or wrong coordinates). Straight-line km is used there and marked in the day’s list.</span>
+                </div>
+              )}
+
               <div className="stat-grid route-stats">
                 <StatTile label="Outlets planned" value={formatNumber(s.plannedCustomers)} detail={`${formatNumber(s.eligibleCustomers)} in the territory${s.notVisited ? ` · ${formatNumber(s.notVisited)} not visited (frequency)` : ''}`} />
                 <StatTile label="Visits per 4 weeks" value={formatNumber(s.visitsPerCycle)} detail={`${s.workingDays} working days`} />
                 <StatTile label="Visits per day" value={String(s.avgVisitsPerDay)} detail={`Range ${s.minDayVisits}–${s.maxDayVisits}${spread !== null ? ` · spread ${spread}%` : ''} · limit ${detail.settings.maxVisitsPerDay}`} />
-                <StatTile label="Straight-line km / 4 weeks" value={formatNumber(Math.round(s.totalStraightKm))} detail={s.daysOverLimit ? `${s.daysOverLimit} days over the limit` : 'No day over the limit'} />
+                <StatTile label={s.totalRoadKm !== null ? 'Road km / 4 weeks' : 'Straight-line km / 4 weeks'} value={formatNumber(Math.round(s.totalRoadKm ?? s.totalStraightKm))} detail={s.daysOverLimit ? `${s.daysOverLimit} days over the limit` : 'No day over the limit'} />
               </div>
 
               <section className="card route-grid-card" aria-label="Journey plan calendar">
                 <div className="side-card-header">
                   <h2>4-week calendar</h2>
-                  <span className="muted small"><Info size={13} aria-hidden="true" /> km are straight-line distances, not road distances{detail.routingServiceConfigured ? '' : ' (no routing service is configured)'}.</span>
+                  <span className="muted small"><Info size={13} aria-hidden="true" /> {detail.roads
+                    ? <>km are road distances by car, without traffic{detail.roads.dataDate ? ` (roads of ${detail.roads.dataDate.slice(0, 10)})` : ''}. © OpenStreetMap contributors.</>
+                    : <>km are straight-line distances, not road distances. Get road km in <Link to="/settings">Settings</Link> → Road distances.</>}</span>
                 </div>
                 <div className="table-scroll">
                   <table className="route-grid">
@@ -409,7 +417,7 @@ export function RoutePlanningPage() {
                                   aria-label={`Week ${w} ${dayName(d)}: ${c?.visits ?? 0} visits`}
                                   onClick={() => { setDay({ week: w, weekday: d }); setSelectedCustomerId(null); setFitSeq((n) => n + 1) }}>
                                   <strong>{c?.visits ?? 0}</strong> <span>visits</span>
-                                  <span className="route-cell-detail">{c?.minutes ?? 0} min · {(c?.straightKm ?? 0).toLocaleString('en-US')} km</span>
+                                  <span className="route-cell-detail">{c?.minutes ?? 0} min · {(c?.roadKm ?? c?.straightKm ?? 0).toLocaleString('en-US')} km{c?.legsWithoutRoad ? ' *' : ''}</span>
                                 </button>
                               </td>
                             )
@@ -441,7 +449,7 @@ export function RoutePlanningPage() {
                     <h2>{day ? `Week ${day.week}, ${dayName(day.weekday)}` : 'Choose a day'}</h2>
                     {dayStats && (
                       <p className="muted small">
-                        {dayStats.visits} visits · {dayStats.minutes} min at outlets · {dayStats.straightKm.toLocaleString('en-US')} km straight-line
+                        {dayStats.visits} visits · {dayStats.minutes} min at outlets · {dayStats.roadKm !== null ? `${dayStats.roadKm.toLocaleString('en-US')} km by road` : `${dayStats.straightKm.toLocaleString('en-US')} km straight-line`}
                         {(dayStats.overVisits || dayStats.overMinutes) && <span className="field-warning"> · over the limit</span>}
                       </p>
                     )}
@@ -479,7 +487,7 @@ export function RoutePlanningPage() {
                             <span className="route-seq">{x.visit.sequence}</span>
                             <span className="territory-row-main">
                               <span dir="auto">{x.customer.name}</span>
-                              <span className="muted small">{x.customer.code}{x.customer.clusterCode ? ` · ${x.customer.clusterCode}` : ''} · {x.customer.classification ?? '—'} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}</span>
+                              <span className="muted small">{x.customer.code}{x.customer.clusterCode ? ` · ${x.customer.clusterCode}` : ''} · {x.customer.classification ?? '—'} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}{x.visit.km !== undefined ? ` · ${x.visit.km.toLocaleString('en-US')} km${x.visit.kmByRoad ? '' : ' straight line'}` : ''}</span>
                             </span>
                           </button>
                         </li>

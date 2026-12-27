@@ -20,7 +20,7 @@ function styleHeader(ws: ExcelJS.Worksheet, rowNumber = 1): void {
 }
 
 export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
-  const { plan, settings, customers, visits, days, summary } = detail
+  const { plan, settings, customers, visits, days, summary, roads } = detail
   const byId = new Map(customers.map((c) => [c.id, c]))
   const wb = new ExcelJS.Workbook()
   wb.creator = 'RTM Intelligence'
@@ -42,8 +42,9 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
     { header: 'District', key: 'district', width: 18 },
     { header: 'Latitude', key: 'lat', width: 12, style: { numFmt: '0.000000' } },
     { header: 'Longitude', key: 'lng', width: 12, style: { numFmt: '0.000000' } },
-    { header: 'Straight-line km from previous stop', key: 'km', width: 18, style: { numFmt: '0.0' } },
-    { header: 'Cluster', key: 'cluster', width: 10 }
+    { header: roads ? 'Road km from previous stop' : 'Straight-line km from previous stop', key: 'km', width: 18, style: { numFmt: '0.0' } },
+    { header: 'Cluster', key: 'cluster', width: 10 },
+    ...(roads ? [{ header: 'Distance Note', key: 'note', width: 30 }] : [])
   ]
   styleHeader(ws)
   const ordered = [...visits].sort(
@@ -71,8 +72,9 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
       district: c.district ?? '',
       lat: c.lat,
       lng: c.lng,
-      km: prev ? Math.round(haversineKm(prev, c) * 10) / 10 : null,
-      cluster: c.clusterCode ?? ''
+      km: v.km ?? (prev ? Math.round(haversineKm(prev, c) * 10) / 10 : null),
+      cluster: c.clusterCode ?? '',
+      ...(roads ? { note: v.kmByRoad === false ? 'Straight line: no road found' : '' } : {})
     })
     prev = c
   }
@@ -85,13 +87,14 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
     { header: 'Day', key: 'day', width: 12 },
     { header: 'Visits', key: 'visits', width: 9 },
     { header: 'Visit Minutes', key: 'minutes', width: 14 },
+    ...(roads ? [{ header: 'Road km', key: 'roadKm', width: 12, style: { numFmt: '0.0' } }] : []),
     { header: 'Straight-line km', key: 'km', width: 16, style: { numFmt: '0.0' } },
     { header: 'Over Limit', key: 'over', width: 26 }
   ]
   styleHeader(wd)
   for (const d of days) {
     const over = [d.overVisits ? 'too many visits' : '', d.overMinutes ? 'too many minutes' : ''].filter(Boolean).join(', ')
-    wd.addRow({ week: d.week, day: dayName(d.weekday), visits: d.visits, minutes: d.minutes, km: d.straightKm, over })
+    wd.addRow({ week: d.week, day: dayName(d.weekday), visits: d.visits, minutes: d.minutes, km: d.straightKm, ...(roads ? { roadKm: d.roadKm } : {}), over })
   }
 
   // ---- About: plan, settings and the distance note ----
@@ -113,7 +116,14 @@ export function buildRouteWorkbook(detail: RoutePlanDetail): ExcelJS.Workbook {
     ['Customers planned', summary.plannedCustomers],
     ['Visits per 4 weeks', summary.visitsPerCycle],
     ['Average visits per working day', summary.avgVisitsPerDay],
-    ['Distances', 'All distances are STRAIGHT-LINE distances between outlets, not road distances. Travel time is not estimated.']
+    [
+      'Distances',
+      roads
+        ? `Road distances by car${roads.dataDate ? `, road data of ${roads.dataDate.slice(0, 10)}` : ''} (© OpenStreetMap contributors, ODbL). ` +
+          (roads.legsWithoutRoad ? `${roads.legsWithoutRoad} legs have no road route: straight-line distance is used and marked. ` : '') +
+          'Travel time and traffic are not estimated.'
+        : 'All distances are STRAIGHT-LINE distances between outlets, not road distances. Travel time is not estimated.'
+    ]
   ]
   for (const r of rows) wa.addRow(r)
   wa.getColumn(1).font = { bold: true }
