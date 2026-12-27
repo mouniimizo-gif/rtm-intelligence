@@ -59,7 +59,6 @@ export class RoadServer {
 
   private async launch(): Promise<number> {
     const port = await freePort()
-    // Relative paths with `cwd`: the engine cannot open paths with Arabic letters on Windows.
     // --mmap reads the road files from disk when needed instead of filling the memory.
     const child = spawn(
       path.join(this.engineDir, exeName('osrm-routed')),

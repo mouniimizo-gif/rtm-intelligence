@@ -299,9 +299,9 @@ Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or 
   `extraResources` in the installer). `scripts/get-road-engine.mjs` fetches a pinned version and
   verifies SHA-256. The programs run as **child processes**: OSRM's Node add-on crashes in Electron.
 - **`services/roads/server.ts`** starts `osrm-routed` on first use, bound to `127.0.0.1` on a free
-  port, with `--mmap` (files are read as needed, so little memory). Paths are relative to `cwd`
-  because the user folder may contain Arabic letters. It is stopped on quit.
-- **`services/roads/service.ts`** owns `<userData>/roads`. *Update roads* downloads the Egypt extract
+  port, with `--mmap` (files are read as needed, so little memory). It is stopped on quit.
+- **`services/roads/service.ts`** owns `<userData>/roads` (`roadsFolder`: `C:\ProgramData\RTM Intelligence\roads` when the user folder
+  is not plain ASCII, which OSRM cannot open on Windows). *Update roads* downloads the Egypt extract
   (Geofabrik, then OpenStreetMap France; 60 s stall limit), runs `osrm-extract` / `-partition` /
   `-customize` in a new `map-<stamp>` folder at low priority, asks a test question and only then
   replaces `current.json` (temp file + rename). Failure or cancel keeps the old map. Leg km are cached

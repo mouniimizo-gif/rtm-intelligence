@@ -1,7 +1,7 @@
 /**
  * Road distances: keeps the prepared road map of Egypt up to date and answers distance questions.
  *
- * Folder (`<user data>/roads`), only ever holding files this service made:
+ * Folder (see roadsFolder), only ever holding files this service made:
  *   current.json     which prepared map is in use
  *   map-<stamp>/     prepared road files (about 3 GB)
  * An update is built in a new folder next to the old one and only replaces it when it is
@@ -31,6 +31,17 @@ export const EGYPT_SOURCES = [
   { name: 'Geofabrik', url: 'https://download.geofabrik.de/africa/egypt-latest.osm.pbf' },
   { name: 'OpenStreetMap France', url: 'https://download.openstreetmap.fr/extracts/africa/egypt-latest.osm.pbf' }
 ]
+
+/**
+ * Where the road files live: next to the database, except when the Windows user folder has letters
+ * outside plain ASCII (e.g. an Arabic user name). The engine cannot open such paths, not even as its
+ * working folder, so the shared C:\\ProgramData folder is used then.
+ */
+export function roadsFolder(userData: string, platform: string = process.platform, programData: string = process.env['ProgramData'] ?? 'C:\\ProgramData'): string {
+  const plain = /^[\x20-\x7e]*$/
+  if (platform === 'win32' && !plain.test(userData)) return path.win32.join(programData, 'RTM Intelligence', 'roads')
+  return path.join(userData, 'roads')
+}
 
 const GB = 1024 ** 3
 const MIN_FREE_DISK = 5 * GB
@@ -211,8 +222,8 @@ export class RoadService implements RoadDistances {
     const pbf = path.join(full, 'map.osm.pbf')
     const source = await this.download(pbf)
 
-    // The engine cannot open paths with Arabic letters on Windows, so everything it reads
-    // is given relative to its working folder.
+    // Everything the engine reads is given relative to its working folder (the app itself may be
+    // installed in a folder with Arabic letters).
     fs.cpSync(path.join(this.opts.engineDir, 'profiles'), path.join(full, 'profiles'), { recursive: true })
     const threads = String(Math.max(1, os.availableParallelism() - 1))
     await this.runEngine('extract', full, 'osrm-extract', ['--threads', threads, '--data_version', 'osmosis', '--profile', 'profiles/car.lua', 'map.osm.pbf'])
@@ -297,7 +308,7 @@ export class RoadService implements RoadDistances {
     const job = this.job!
     return new Promise((resolve, reject) => {
       let log = ''
-      const child = spawn(path.join(this.opts.engineDir, exeName(program)), args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+      const child = spawn(path.join(this.opts.engineDir, exeName(program)), args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, TEMP: cwd, TMP: cwd } })
       job.child = child
       const keep = (d: Buffer) => (log = (log + d.toString()).slice(-4000))
       child.stdout.on('data', keep)
@@ -317,7 +328,7 @@ export class RoadService implements RoadDistances {
         reject(
           new UserFacingError(
             'CONFLICT',
-            'The roads could not be prepared. The most likely reason is too little free memory (about 6.5 GB is needed): close other programs and try again. Your previous roads (if any) are still in use.'
+            `The roads could not be prepared (${program}, code ${code}). This happens when memory runs out (about 6.5 GB must be free): close other programs and try again. Your previous roads (if any) are still in use.`
           )
         )
       })

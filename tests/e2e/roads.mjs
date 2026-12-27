@@ -16,10 +16,16 @@ import path from 'node:path'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const SAMPLE = 'https://raw.githubusercontent.com/valhalla/valhalla/master/test/data/utrecht_netherlands.osm.pbf'
-const engine = process.env.RTM_ENGINE_DIR ?? path.join(root, 'resources', 'road-engine')
 const [lat, lng] = (process.env.RTM_CENTRE ?? '52.0907,5.1214').split(',').map(Number)
 const userData = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rtm-roads-')), 'مستخدم تجربة')
 fs.mkdirSync(userData)
+// The app may be installed under an Arabic user name too: run the engine from such a folder.
+const engine = path.join(path.dirname(userData), 'محرك الطرق')
+fs.cpSync(process.env.RTM_ENGINE_DIR ?? path.join(root, 'resources', 'road-engine'), engine, { recursive: true })
+// On Windows the road files then go to ProgramData; use a throw-away one.
+const programData = path.join(path.dirname(userData), 'ProgramData')
+fs.mkdirSync(programData)
+const roadsDir = process.platform === 'win32' ? path.join(programData, 'RTM Intelligence', 'roads') : path.join(userData, 'roads')
 
 const failures = []
 const check = (cond, msg) => {
@@ -42,7 +48,7 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r))
 
 const app = await electron.launch({
   args: [...(process.env.RTM_E2E_NO_SANDBOX ? ['--no-sandbox'] : []), `--user-data-dir=${userData}`, root],
-  env: { ...process.env, ELECTRON_RENDERER_URL: '', NODE_ENV: 'production', RTM_TEST_ROADS: `${engine}|http://127.0.0.1:${server.address().port}/map.osm.pbf` }
+  env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'programdata')), ProgramData: programData, ELECTRON_RENDERER_URL: '', NODE_ENV: 'production', RTM_TEST_ROADS: `${engine}|http://127.0.0.1:${server.address().port}/map.osm.pbf` }
 })
 app.on('console', (m) => { if (m.type() === 'error') console.log('[main error]', m.text()) })
 app.process().stderr.on('data', (d) => { if (String(d).includes('[roads]')) console.log(String(d)) })
@@ -76,7 +82,7 @@ try {
 
   await page.click('text=Settings & Backup')
   await page.click('button:has-text("Update roads")')
-  await page.waitForSelector('text=Roads updated.', { timeout: Number(process.env.RTM_ROADS_TIMEOUT ?? 120000) })
+  await page.waitForSelector('text=/Roads updated\\.|could not be prepared|road update failed/', { timeout: Number(process.env.RTM_ROADS_TIMEOUT ?? 120000) })
   const status = await call('roads', 'status')
   check(status.map !== null && status.update === null && status.lastError === null, `roads downloaded and prepared (${JSON.stringify(status.map)})`)
   fs.mkdirSync(path.join(root, 'test-results'), { recursive: true })
@@ -105,7 +111,7 @@ try {
   } while (s.update)
   check(s.lastError === null && s.map.updatedAt !== status.map.updatedAt, 'roads can be updated again while in use')
   check((await call('routes', 'get', first.id)).roads !== null, 'road km still work after the update')
-  const maps = fs.readdirSync(path.join(userData, 'roads')).filter((n) => n.startsWith('map-'))
+  const maps = fs.readdirSync(roadsDir).filter((n) => n.startsWith('map-'))
   check(maps.length === 1, `only the newest roads are kept (${maps.length} folder)`)
 } catch (err) {
   check(false, `unexpected error: ${err?.stack ?? err}`)

@@ -429,7 +429,7 @@ Close other programs first; you can keep using the app. Repeat it about once a m
 |---|---|
 | Database | `%APPDATA%\RTM Intelligence\data\rtm.db` |
 | Backups | `%APPDATA%\RTM Intelligence\backups\` |
-| Prepared roads (can be downloaded again) | `%APPDATA%\RTM Intelligence\roads\` |
+| Prepared roads (can be downloaded again) | `%APPDATA%\RTM Intelligence\roads\` (or `C:\ProgramData\RTM Intelligence\roads\` when the Windows user name has Arabic letters) |
 
 Paste `%APPDATA%\RTM Intelligence` into the File Explorer address bar to open it.
 

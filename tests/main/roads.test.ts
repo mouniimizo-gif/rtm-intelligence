@@ -6,7 +6,7 @@ import { activatePlan, createPlan, createTerritory } from '../../src/main/db/rep
 import { activateRoutePlan, createRoutePlan, getRoutePlanDetail } from '../../src/main/db/repositories/routes'
 import { haversineKm, sequenceByMatrix, sequenceStops, type LatLng } from '../../src/main/services/routes/engine'
 import { orderByRoads, withRoadKm } from '../../src/main/services/roads/journey'
-import { RoadService, type RoadDistances } from '../../src/main/services/roads/service'
+import { roadsFolder, RoadService, type RoadDistances } from '../../src/main/services/roads/service'
 import { exeName } from '../../src/main/services/roads/server'
 import { buildRouteWorkbook } from '../../src/main/services/routes/excel'
 import { freshDb, insertCustomer, tempDir } from './helpers'
@@ -140,6 +140,12 @@ describe('RoadService', () => {
     fs.writeFileSync(path.join(dir, 'profiles', 'car.lua'), '')
     return dir
   }
+
+  it('avoids Windows folders with Arabic letters, which the engine cannot open', () => {
+    expect(roadsFolder('C:\\Users\\محمد\\AppData', 'win32', 'C:\\ProgramData')).toBe('C:\\ProgramData\\RTM Intelligence\\roads')
+    expect(roadsFolder('C:\\Users\\Ali\\AppData', 'win32', 'C:\\ProgramData')).toContain('Ali')
+    expect(roadsFolder('/home/محمد', 'linux')).toBe(path.join('/home/محمد', 'roads'))
+  })
 
   it('explains a missing engine', () => {
     const s = new RoadService({ roadsDir: path.join(tempDir(), 'roads'), engineDir: tempDir() })

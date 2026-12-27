@@ -6,7 +6,7 @@ import { bootstrapDatabase } from './db/bootstrap'
 import { getSettings } from './db/repositories/settings'
 import { applyPendingRestore, autoDailyBackup } from './services/restore'
 import { registerIpcHandlers } from './ipc/handlers'
-import { RoadService } from './services/roads/service'
+import { roadsFolder, RoadService } from './services/roads/service'
 import { applySessionSecurity, createSenderCheck, hardenWindow, isTrustedUrl } from './security'
 import { pathToFileURL } from 'node:url'
 
@@ -80,7 +80,7 @@ if (!app.requestSingleInstanceLock()) {
       const testRoads = app.isPackaged ? undefined : process.env['RTM_TEST_ROADS'] // "engineFolder|mapUrl", tests only
       const [testEngine, testUrl] = testRoads?.split('|') ?? []
       roads = new RoadService({
-        roadsDir: path.join(userData, 'roads'),
+        roadsDir: roadsFolder(userData),
         engineDir: testEngine ?? path.join(app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'resources'), 'road-engine'),
         sources: testUrl ? [{ name: 'Test', url: testUrl }] : undefined,
         fetch: (url, init) => net.fetch(url as string, init)
