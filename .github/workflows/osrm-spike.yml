@@ -18,10 +18,10 @@ jobs:
           curl -sSfL -o osrm.tgz https://github.com/Project-OSRM/osrm-backend/releases/download/v26.10.0/node_osrm-v26.10.0-8-win32-x64-Release.tar.gz
           tar xzf osrm.tgz -C bin
           npm pack @project-osrm/osrm@26.10.0 && tar xzf project-osrm-osrm-26.10.0.tgz -C pkg
-          curl -sSfL -o sample.osm.pbf https://raw.githubusercontent.com/valhalla/valhalla/master/test/data/utrecht_netherlands.osm.pbf
+          curl -sSfL -o sample.osm.pbf https://download.openstreetmap.fr/extracts/africa/egypt-latest.osm.pbf
           npm init -y >/dev/null && npm i electron@45.7.0 >/dev/null 2>&1; node node_modules/electron/install.js; ls bin/*
       - name: Engine as separate programs
-        run: node spike/osrm-bench.mjs t/bin/binding_napi_v8 t/pkg/package/profiles/car.lua t/sample.osm.pbf t/out 5.05,52.05,5.17,52.12 4
+        run: node spike/osrm-bench.mjs t/bin/binding_napi_v8 t/pkg/package/profiles/car.lua t/sample.osm.pbf t/out 31.20,29.98,31.45,30.12 4
       - name: Engine loaded inside Node and Electron
         if: always()
         continue-on-error: true

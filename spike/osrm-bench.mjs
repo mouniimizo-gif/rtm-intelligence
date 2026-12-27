@@ -8,7 +8,7 @@ const map = path.join(dir, 'map.osm.pbf'), base = path.join(dir, 'map.osrm')
 fs.copyFileSync(pbf, map)
 const exe = (n) => path.join(bin, n + X)
 const step = (n, a) => { const t = Date.now(); const r = spawnSync(exe(n), a, { encoding: 'utf8', maxBuffer: 1e9 })
-  const out = (r.stdout || '') + (r.stderr || ''); const ram = out.match(/peak bytes used: (\d+)/)
+  const out = (r.stdout || '') + (r.stderr || ''); if (n==='osrm-extract') console.log(out.split('\n').filter(l=>/peak|RAM/i.test(l)).join('\n')); const ram = out.match(/peak bytes used: (\d+)/)
   console.log(n, 'exit', r.status, ((Date.now() - t) / 1000).toFixed(1) + 's', 'peak MB', ram ? Math.round(ram[1] / 1e6) : '?')
   if (r.status !== 0) { console.log(out.slice(-1500), r.error); process.exit(1) } }
 if (!fs.existsSync(base + '.cell_metrics')) {
