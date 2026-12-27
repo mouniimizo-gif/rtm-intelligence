@@ -1,0 +1,34 @@
+# TEMPORARY: checks that the OSRM road engine runs on Windows. Removed after the test.
+name: OSRM spike
+on:
+  push:
+    branches: [claude/project-thread-t5fcwa]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get engine and sample roads
+        run: |
+          mkdir -p t/bin t/pkg && cd t
+          curl -sSfL -o osrm.tgz https://github.com/Project-OSRM/osrm-backend/releases/download/v26.10.0/node_osrm-v26.10.0-8-win32-x64-Release.tar.gz
+          tar xzf osrm.tgz -C bin
+          npm pack @project-osrm/osrm@26.10.0 && tar xzf project-osrm-osrm-26.10.0.tgz -C pkg
+          curl -sSfL -o sample.osm.pbf https://raw.githubusercontent.com/valhalla/valhalla/master/test/data/utrecht_netherlands.osm.pbf
+          npm init -y >/dev/null && npm i electron@45.7.0 >/dev/null 2>&1; node node_modules/electron/install.js; ls bin/*
+      - name: Engine as separate programs
+        run: node spike/osrm-bench.mjs t/bin/binding_napi_v8 t/pkg/package/profiles/car.lua t/sample.osm.pbf t/out 5.05,52.05,5.17,52.12 4
+      - name: Engine loaded inside Node and Electron
+        if: always()
+        continue-on-error: true
+        run: |
+          cd t
+          echo "const m={exports:{}};process.dlopen(m,require('path').resolve('bin/binding_napi_v8/node_osrm.node'));console.log(process.versions.electron||'node',Object.keys(m.exports))" > load.cjs
+          node load.cjs || echo "NODE LOAD FAILED"
+          ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe load.cjs || echo "ELECTRON LOAD FAILED"
+          echo "const e=require('child_process').spawnSync('bin/binding_napi_v8/osrm-routed.exe',['--version'],{encoding:'utf8'});console.log('from electron',process.versions.electron,e.status,e.stdout)" > sp.cjs
+          ELECTRON_RUN_AS_NODE=1 node_modules/electron/dist/electron.exe sp.cjs
