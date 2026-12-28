@@ -292,6 +292,9 @@ Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or 
   visit with straight-line km from the previous stop), *Days* and *About* (settings + distance note).
 - **Map:** plain Leaflet (canvas renderer): territory outline, all plan customers faint, the
   selected day's stops as numbered DOM markers (tens per day) with a dashed straight-line path.
+- **Layout:** territory selector and plan actions in the toolbar, settings strip (`settingsSummary`), then calendar, day map
+  and stops side by side (`.route-studio`; the calendar takes its own row below 1,340 px). Day colours (`loadLevel`) use the
+  fuller of visits and time at outlets: 90 % or more of a limit is yellow, over it red.
 
 ## Road distances
 

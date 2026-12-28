@@ -292,7 +292,7 @@ A **journey plan** says which outlets one salesman visits on which day of a **4-
 and in what order. There is one journey plan per territory of the **active territory plan**;
 the territory's *salesman / owner* is the salesman. Activate a territory plan first.
 
-1. Pick a territory on the left, then **Create journey plan**. Choose the settings:
+1. Pick a territory in the list at the top (it shows the salesman, outlets and plan status), then **Create journey plan**. Choose the settings:
    - **Working days** (default Saturday – Thursday). Each working day gets its own area of the
      territory (a *beat*).
    - **Visit frequency by class** – A, B, C and not classified: *weekly*, *every 2 weeks*,
@@ -315,10 +315,11 @@ the territory's *salesman / owner* is the salesman. Activate a territory plan fi
      weeks 1 + 3 and 2 + 4, *every 4 weeks* outlets into weeks 1–4, so every week has about the
      same work; *twice / 3 times a week* outlets get extra days spread over the week;
    - each day's visits are put in a short order (nearest first, then improved).
-3. Check the **4-week calendar**: visits, minutes and **km** per day (road km once roads
-   are downloaded, see *Road distances*; straight-line km before that). Days over
-   the limits are red; a warning appears when the frequencies need more visits than the days
-   allow. Click a day to see its route on the map (numbered stops) and the ordered list.
+3. Check the **4-week calendar**: visits and **km** per day (road km once roads
+   are downloaded, see *Road distances*; straight-line km before that). Green days are balanced,
+   yellow days are at 90% or more of the visit or time limit, and days over the limits are red; a warning appears when the frequencies need more visits than the days
+   allow. Click a day to see its route on the map (numbered stops), its figures and the
+   ordered list next to the calendar. The dashed line shows the visiting order, not the roads driven.
 4. In a draft, click an outlet → **Move to another day** (all weeks; both days are re-ordered).
    **Settings** → *Save and regenerate* or **Regenerate** rebuilds the whole draft (moves made by
    hand are planned again).
@@ -329,7 +330,7 @@ the territory's *salesman / owner* is the salesman. Activate a territory plan fi
 
 The page warns when outlets joined or left the territory since the plan was made. When a new
 territory plan is activated, the old journey plans are listed under *From replaced territory
-plans*; **New version** moves the plan (and its settings) to the same territory in the new
+plans* in the territory list; **New version** moves the plan (and its settings) to the same territory in the new
 territory plan.
 
 ## Using Outlet Clusters
