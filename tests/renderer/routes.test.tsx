@@ -54,10 +54,10 @@ const DETAIL = (p: RoutePlanSummary): RoutePlanDetail => ({
     { customerId: 1, week: 3, weekday: 6, sequence: 1, manual: false },
     { customerId: 1, week: 4, weekday: 6, sequence: 1, manual: false }
   ],
-  days: [1, 2, 3, 4].flatMap((week) => [6, 0].map((weekday) => ({ week, weekday, visits: week === 1 && weekday === 6 ? 2 : weekday === 6 || (week === 2 && weekday === 0) ? 1 : 0, minutes: 20, straightKm: 1.2, overVisits: false, overMinutes: false }))),
-  summary: { eligibleCustomers: 3, plannedCustomers: 3, notVisited: 0, visitsPerCycle: 6, workingDays: 8, avgVisitsPerDay: 0.8, minDayVisits: 0, maxDayVisits: 2, requiredVisits: 6, capacityVisits: 200, totalStraightKm: 9.6, daysOverLimit: 0 },
+  days: [1, 2, 3, 4].flatMap((week) => [6, 0].map((weekday) => ({ week, weekday, visits: week === 1 && weekday === 6 ? 2 : weekday === 6 || (week === 2 && weekday === 0) ? 1 : 0, minutes: 20, straightKm: 1.2, roadKm: null, legsWithoutRoad: 0, overVisits: false, overMinutes: false }))),
+  summary: { eligibleCustomers: 3, plannedCustomers: 3, notVisited: 0, visitsPerCycle: 6, workingDays: 8, avgVisitsPerDay: 0.8, minDayVisits: 0, maxDayVisits: 2, requiredVisits: 6, capacityVisits: 200, totalStraightKm: 9.6, totalRoadKm: null, daysOverLimit: 0 },
   changes: { missing: [], extra: [] },
-  routingServiceConfigured: false
+  roads: null
 })
 
 function setup(plans: RoutePlanSummary[]) {
@@ -78,7 +78,7 @@ describe('route logic helpers', () => {
     expect(preferredPlan(OVERVIEW([summary({ id: 1, status: 'archived' }), summary({ id: 2, status: 'draft' }), summary({ id: 3, status: 'active' })]).territories[0])?.id).toBe(3)
     expect(parseLatLng('٣٠٫٠٤, 31.2')).toEqual({ lat: 30.04, lng: 31.2 })
     expect(parseLatLng('nonsense')).toBeNull()
-    expect(loadLevel({ week: 1, weekday: 6, visits: 30, minutes: 0, straightKm: 0, overVisits: true, overMinutes: false }, 25)).toBe('over')
+    expect(loadLevel({ week: 1, weekday: 6, visits: 30, minutes: 0, straightKm: 0, roadKm: null, legsWithoutRoad: 0, overVisits: true, overMinutes: false }, 25)).toBe('over')
   })
 })
 

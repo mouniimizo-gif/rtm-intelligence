@@ -21,7 +21,6 @@ import type {
 } from '@shared/types'
 import { UserFacingError } from '../../errors'
 import { buildJourney, routeKm, sequenceStops } from '../../services/routes/engine'
-import { getSettings } from './settings'
 import { getTerritory } from './territories'
 
 const now = (): string => new Date().toISOString()
@@ -274,6 +273,50 @@ function resequenceDay(db: Database.Database, planId: number, week: number, week
   ;[...order, ...rest].forEach((id, i) => update.run(i + 1, id))
 }
 
+export interface DayStops {
+  week: number
+  weekday: number
+  stops: { visitId: number; customerId: number; lat: number; lng: number }[]
+}
+
+/** The located stops of every day, in visit order (for ordering by road distance). */
+export function readDayStops(db: Database.Database, planId: number): { start: RouteSettings['start']; returnToStart: boolean; days: DayStops[] } {
+  const settings = readSettings(db, planId)
+  const rows = db
+    .prepare(
+      `SELECT v.id AS visitId, v.customer_id AS customerId, v.week, v.weekday, c.latitude AS lat, c.longitude AS lng
+       FROM route_plan_visits v JOIN customers c ON c.id = v.customer_id
+       WHERE v.route_plan_id = ? AND c.latitude IS NOT NULL AND c.longitude IS NOT NULL ORDER BY v.week, v.weekday, v.sequence, v.id`
+    )
+    .all(planId) as (DayStops['stops'][number] & { week: number; weekday: number })[]
+  const days: DayStops[] = []
+  for (const { week, weekday, ...stop } of rows) {
+    const last = days[days.length - 1]
+    if (last && last.week === week && last.weekday === weekday) last.stops.push(stop)
+    else days.push({ week, weekday, stops: [stop] })
+  }
+  return { start: settings.start, returnToStart: settings.returnToStart, days }
+}
+
+/**
+ * Saves a new visit order for one day of a draft. Does nothing if the plan changed since the
+ * stops were read (asking the road engine takes a moment).
+ */
+export function writeDayOrder(db: Database.Database, planId: number, day: DayStops, order: number[]): void {
+  db.transaction(() => {
+    if (getRoutePlan(db, planId).status !== 'draft') return
+    const now = db
+      .prepare('SELECT id, customer_id FROM route_plan_visits WHERE route_plan_id = ? AND week = ? AND weekday = ? ORDER BY sequence, id')
+      .all(planId, day.week, day.weekday) as { id: number; customer_id: number }[]
+    const customerOf = new Map(now.map((r) => [r.id, r.customer_id]))
+    if (!day.stops.every((s) => customerOf.get(s.visitId) === s.customerId)) return
+    const ordered = order.map((i) => day.stops[i].visitId)
+    const done = new Set(ordered)
+    const update = db.prepare('UPDATE route_plan_visits SET sequence = ? WHERE id = ?')
+    ;[...ordered, ...now.map((r) => r.id).filter((id) => !done.has(id))].forEach((id, i) => update.run(i + 1, id))
+  })()
+}
+
 // ------------------------------------------------------------------ detail
 
 export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlanDetail {
@@ -314,6 +357,8 @@ export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlan
       visits: list.length,
       minutes,
       straightKm: Math.round(routeKm(stops, settings.start, settings.returnToStart) * 10) / 10,
+      roadKm: null,
+      legsWithoutRoad: 0,
       overVisits: list.length > settings.maxVisitsPerDay,
       overMinutes: minutes > settings.dayMinutes
     }
@@ -335,6 +380,7 @@ export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlan
     requiredVisits: territoryLive ? requiredVisits : visits.length,
     capacityVisits: settings.maxVisitsPerDay * settings.workingDays.length * ROUTE_CYCLE_WEEKS,
     totalStraightKm: Math.round(days.reduce((s, d) => s + d.straightKm, 0) * 10) / 10,
+    totalRoadKm: null,
     daysOverLimit: days.filter((d) => d.overVisits || d.overMinutes).length
   }
 
@@ -372,7 +418,7 @@ export function getRoutePlanDetail(db: Database.Database, id: number): RoutePlan
     days,
     summary,
     changes,
-    routingServiceConfigured: getSettings(db).routingServiceUrl !== null
+    roads: null // filled in by services/roads when a road map is available
   }
 }
 

@@ -98,6 +98,11 @@ const api: RtmApi = {
     deleteDraft: (id) => invoke(IPC_CHANNELS.routesDeleteDraft, { id }),
     exportToExcel: (id) => invoke(IPC_CHANNELS.routesExport, { id })
   },
+  roads: {
+    status: () => invoke(IPC_CHANNELS.roadsStatus),
+    update: () => invoke(IPC_CHANNELS.roadsUpdate),
+    cancelUpdate: () => invoke(IPC_CHANNELS.roadsCancelUpdate)
+  },
   coverage: {
     get: (req) => invoke(IPC_CHANNELS.coverageGet, req),
     exportToExcel: (req) => invoke(IPC_CHANNELS.coverageExport, req)

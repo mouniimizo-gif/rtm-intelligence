@@ -14,8 +14,8 @@
  *  3. Order: each day's visits are ordered nearest-first from the start point (or from the edge of
  *     the day's area), then improved with 2-opt (reversing parts of the route while that shortens it).
  *
- * All distances are STRAIGHT-LINE (great-circle) distances. They are not road distances and
- * say nothing about travel time.
+ * Distances here are STRAIGHT-LINE (great-circle) distances; only sequenceByMatrix() uses road km,
+ * from the table services/roads passes in. Nothing here says anything about travel time.
  */
 import { ROUTE_CYCLE_WEEKS } from '@shared/constants'
 
@@ -302,6 +302,97 @@ export function sequenceStops(stops: LatLng[], start: LatLng | null, returnToSta
     }
   }
   return tour.filter((t) => t >= offset).map((t) => t - offset)
+}
+
+/**
+ * Orders stops using a full distance table (road km), where A→B may differ from B→A.
+ * With `hasStart`, row/column 0 is the start point. Returns indexes of the stops (start excluded).
+ * Improves both the given order and a nearest-first order (reversing or moving parts of the
+ * route) and keeps the shorter, so the result is never longer than the given order.
+ */
+export function sequenceByMatrix(d: number[][], hasStart: boolean, returnToStart: boolean): number[] {
+  const m = d.length
+  const from = hasStart ? 1 : 0
+  if (m - from <= 1) return Array.from({ length: Math.max(0, m - from) }, (_, i) => i)
+  const closed = hasStart && returnToStart
+  const length = (t: number[]): number => {
+    let s = closed ? d[t[m - 1]][t[0]] : 0
+    for (let i = 1; i < m; i++) s += d[t[i - 1]][t[i]]
+    return s
+  }
+
+  const nearestFirst = (first: number): number[] => {
+    const left = new Set(Array.from({ length: m }, (_, i) => i))
+    const tour = [first]
+    left.delete(first)
+    while (left.size) {
+      const row = d[tour[tour.length - 1]]
+      let best = -1
+      for (const j of left) if (best < 0 || row[j] < row[best]) best = j
+      tour.push(best)
+      left.delete(best)
+    }
+    return tour
+  }
+
+  const improve = (tour: number[]): number[] => {
+    const edge = (a: number, b: number): number => (a < 0 || b < 0 ? 0 : d[a][b])
+    const at = (t: number[], i: number): number => (i < 0 ? -1 : i < m ? t[i] : closed ? t[0] : -1)
+    let t = tour
+    for (let pass = 0; pass < 60; pass++) {
+      let improved = false
+      // Reverse a part: the legs inside it are driven the other way.
+      for (let i = from; i < m - 1; i++) {
+        let forward = 0
+        let backward = 0
+        for (let j = i + 1; j < m; j++) {
+          forward += d[t[j - 1]][t[j]]
+          backward += d[t[j]][t[j - 1]]
+          const before = edge(at(t, i - 1), t[i]) + forward + edge(t[j], at(t, j + 1))
+          const after = edge(at(t, i - 1), t[j]) + backward + edge(t[i], at(t, j + 1))
+          if (after < before - 1e-9) {
+            t = [...t.slice(0, i), ...t.slice(i, j + 1).reverse(), ...t.slice(j + 1)]
+            improved = true
+            forward = 0
+            backward = 0
+            for (let k = i + 1; k <= j; k++) {
+              forward += d[t[k - 1]][t[k]]
+              backward += d[t[k]][t[k - 1]]
+            }
+          }
+        }
+      }
+      // Move 1–3 neighbouring stops elsewhere, same direction.
+      for (let size = 1; size <= 3; size++) {
+        for (let i = from; i + size <= m; i++) {
+          const last = i + size - 1
+          const prev = at(t, i - 1)
+          const next = at(t, last + 1)
+          const gain = edge(prev, t[i]) + edge(t[last], next) - edge(prev, next)
+          for (let k = from - 1; k < m; k++) {
+            if (k >= i - 1 && k <= last) continue
+            const a = at(t, k)
+            const b = at(t, k + 1)
+            if (edge(a, t[i]) + edge(t[last], b) - edge(a, b) < gain - 1e-9) {
+              const part = t.slice(i, i + size)
+              const rest = [...t.slice(0, i), ...t.slice(i + size)]
+              const pos = k < i ? k + 1 : k + 1 - size
+              t = [...rest.slice(0, pos), ...part, ...rest.slice(pos)]
+              improved = true
+              break
+            }
+          }
+        }
+      }
+      if (!improved) break
+    }
+    return t
+  }
+
+  const given = Array.from({ length: m }, (_, i) => i)
+  const a = improve(given)
+  const b = improve(nearestFirst(0))
+  return (length(b) < length(a) - 1e-9 ? b : a).filter((x) => x >= from).map((x) => x - from)
 }
 
 // ------------------------------------------------------------------ the journey plan

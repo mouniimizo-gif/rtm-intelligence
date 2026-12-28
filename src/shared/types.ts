@@ -572,6 +572,10 @@ export interface RouteVisit {
   sequence: number
   /** Moved to this day by a person. */
   manual: boolean
+  /** Km from the previous stop (or the start point); only set when road distances are available. */
+  km?: number
+  /** False when no road route was found and `km` is a straight line. */
+  kmByRoad?: boolean
 }
 
 export interface RouteDayStats {
@@ -582,6 +586,9 @@ export interface RouteDayStats {
   minutes: number
   /** Straight-line distance of the day's visit order in km (from/to the start point when set). NOT a road distance. */
   straightKm: number
+  /** Road km of the day (straight line for legs without a road route); null without road data. */
+  roadKm: number | null
+  legsWithoutRoad: number
   overVisits: boolean
   overMinutes: boolean
 }
@@ -603,6 +610,8 @@ export interface RouteSummaryStats {
   requiredVisits: number
   capacityVisits: number
   totalStraightKm: number
+  /** Null without road data. */
+  totalRoadKm: number | null
   daysOverLimit: number
 }
 
@@ -624,7 +633,33 @@ export interface RoutePlanDetail {
    * extra = in the plan but no longer in the territory, closed or no longer eligible.
    */
   changes: { missing: number[]; extra: number[] } | null
-  routingServiceConfigured: boolean
+  /** Set when km are road distances; null when only straight-line km are available. */
+  roads: { dataDate: string | null; legsWithoutRoad: number } | null
+}
+
+// ---------------------------------------------------------------- road distances
+
+export type RoadUpdatePhase = 'download' | 'extract' | 'partition' | 'customize' | 'check'
+
+export interface RoadMapInfo {
+  /** Date of the OpenStreetMap data, or null when the file did not say. */
+  dataDate: string | null
+  source: string
+  updatedAt: string
+  sizeBytes: number
+}
+
+export interface RoadStatus {
+  engineInstalled: boolean
+  /** The road map in use, or null when none has been prepared yet. */
+  map: RoadMapInfo | null
+  /** The running update, or null. */
+  update: { phase: RoadUpdatePhase; percent: number | null } | null
+  lastError: string | null
+  freeMemoryBytes: number
+  totalMemoryBytes: number
+  /** Memory needed while roads are prepared. */
+  neededMemoryBytes: number
 }
 
 export interface RouteActivationResult {

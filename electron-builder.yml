@@ -13,6 +13,10 @@ files:
 asarUnpack:
   # Native SQLite module must live outside the asar archive to load.
   - node_modules/better-sqlite3/**
+extraResources:
+  # Road engine (OSRM), fetched by "npm run roads:engine". Separate programs, so outside the asar.
+  - from: resources/road-engine
+    to: road-engine
 win:
   target:
     - target: nsis

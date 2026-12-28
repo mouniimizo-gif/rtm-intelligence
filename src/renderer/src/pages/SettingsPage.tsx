@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Database, FolderOpen, History, Map as MapIcon, RotateCcw, Save, ShieldCheck, Tags } from 'lucide-react'
 import type { AppInfo, AppSettings, BackupInfo, CustomerType, DatabaseInfo } from '@shared/types'
 import { Modal } from '../components/Modal'
+import { RoadsCard } from '../components/RoadsCard'
 import { CustomerTypesDialog } from '../components/CustomerTypesDialog'
 import { TileSettingsDialog } from '../components/map/TileSettingsDialog'
 import { formatNumber } from '../lib/format'
@@ -225,6 +226,8 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
+
+        <RoadsCard />
       </div>
 
       {dialog?.kind === 'restore' && (

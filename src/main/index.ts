@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, session } from 'electron'
+import { app, BrowserWindow, dialog, net, session } from 'electron'
 import path from 'node:path'
 import type Database from 'better-sqlite3'
 import { APP_NAME } from '@shared/constants'
@@ -6,6 +6,7 @@ import { bootstrapDatabase } from './db/bootstrap'
 import { getSettings } from './db/repositories/settings'
 import { applyPendingRestore, autoDailyBackup } from './services/restore'
 import { registerIpcHandlers } from './ipc/handlers'
+import { roadsFolder, RoadService } from './services/roads/service'
 import { applySessionSecurity, createSenderCheck, hardenWindow, isTrustedUrl } from './security'
 import { pathToFileURL } from 'node:url'
 
@@ -13,6 +14,7 @@ const devServerUrl = process.env['ELECTRON_RENDERER_URL']
 const isDev = !app.isPackaged && Boolean(devServerUrl)
 const rendererIndex = path.join(__dirname, '../renderer/index.html')
 let db: Database.Database | null = null
+let roads: RoadService | null = null
 let mainWindow: BrowserWindow | null = null
 
 function createWindow(): BrowserWindow {
@@ -74,8 +76,18 @@ if (!app.requestSingleInstanceLock()) {
       } catch (err) {
         console.error('[auto-backup]', err) // never stop the app for this
       }
+      // The road engine ships next to the app; during development it is in resources/road-engine.
+      const testRoads = app.isPackaged ? undefined : process.env['RTM_TEST_ROADS'] // "engineFolder|mapUrl", tests only
+      const [testEngine, testUrl] = testRoads?.split('|') ?? []
+      roads = new RoadService({
+        roadsDir: roadsFolder(userData),
+        engineDir: testEngine ?? path.join(app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'resources'), 'road-engine'),
+        sources: testUrl ? [{ name: 'Test', url: testUrl }] : undefined,
+        fetch: (url, init) => net.fetch(url as string, init)
+      })
       registerIpcHandlers({
         db,
+        roads,
         dbPath,
         backupDir,
         schemaVersion: boot.schemaVersion,
@@ -103,6 +115,8 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.on('will-quit', () => {
+    roads?.dispose()
+    roads = null
     db?.close()
     db = null
   })

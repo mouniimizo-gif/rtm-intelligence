@@ -11,4 +11,5 @@ release/
 .DS_Store
 Thumbs.db
 test-results/
+/resources/road-engine/
 *.tsbuildinfo

@@ -376,3 +376,9 @@ button { font: inherit; }
 .radio-group { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
 .radio-group legend { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
 @media (max-width: 1250px) { .cluster-layout { grid-template-columns: minmax(0, 1fr) 280px; } }
+
+/* Road distances (Settings) */
+.roads-card > .details-list, .roads-card > .notice, .roads-card > .button { margin: 0 0 12px; }
+.roads-card > p { margin: 0 0 8px; }
+.roads-progress { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 0; }
+.roads-progress progress { width: 100%; }

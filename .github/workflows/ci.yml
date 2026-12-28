@@ -31,6 +31,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:e2e
+      - name: Get the road engine
+        run: npm run roads:engine
+      - name: Road engine test (small sample map)
+        run: node tests/e2e/roads.mjs
       - name: Build Windows installer
         if: matrix.node == 22
         run: npx electron-builder --win --x64 --publish never

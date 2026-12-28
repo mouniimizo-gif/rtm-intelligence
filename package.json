@@ -1,7 +1,7 @@
 {
   "name": "rtm-intelligence",
   "productName": "RTM Intelligence",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Internal Route to Market management desktop application",
   "main": "./out/main/index.js",
@@ -17,9 +17,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "test": "node scripts/check-env.mjs && cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
     "test:watch": "node scripts/check-env.mjs && cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs",
-    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:win": "npm run build && npm run roads:engine && electron-builder --win --x64",
     "test:e2e": "node scripts/check-env.mjs && node tests/e2e/smoke.mjs",
     "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e",
+    "roads:engine": "node scripts/get-road-engine.mjs",
     "check-env": "node scripts/check-env.mjs"
   },
   "dependencies": {
