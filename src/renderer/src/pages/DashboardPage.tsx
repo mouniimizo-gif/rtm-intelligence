@@ -7,7 +7,7 @@ import { StatTile } from '../components/StatTile'
 import { BarList } from '../components/BarList'
 
 // Ordinal ramp for A > B > C (one hue, dark to light).
-const CLASS_COLORS = { A: '#1757ac', B: '#257de0', C: '#84b9f3' } as const
+const CLASS_COLORS = { A: '#0b5a54', B: '#14948a', C: '#7fcfc5' } as const
 
 export function DashboardPage() {
   const summary = useIpc(() => window.rtm.dashboard.getSummary())

@@ -370,6 +370,16 @@ Geographic Explorer legend, keyed `type:<id>`, `classification:<A|B|C|none>` or 
   **straight-line** km. Each is labelled as what it is, and legs without a road route are marked.
   Travel times are not shown.
 
+## Look and fonts
+
+- Colours, radius and fonts are CSS variables at the top of `src/renderer/src/styles/global.css`; use them instead
+  of fixed colours. Teal (`--accent`) is for actions and selection.
+- Colours that identify data (`CATEGORY_PALETTE`, territory and cluster colours) are separate and are not part of the
+  theme: people choose them, and they are saved.
+- Fonts (Inter, Space Grotesk, IBM Plex Sans Arabic; all OFL 1.1) are files in `src/renderer/src/assets/fonts`, declared
+  in `styles/fonts.css`. Nothing is loaded from the internet. `font-family` lists Inter first, so Latin text uses Inter and
+  Arabic letters fall through to IBM Plex Sans Arabic.
+
 ## Dashboard demo data
 
 When the database has no customers, the dashboard shows invented figures from
