@@ -117,6 +117,16 @@ This also fetches the road engine (OSRM, about 18 MB, checked against a fixed fi
 `resources\road-engine`. To use road distances with `npm run dev`, fetch it once yourself with
 `npm run roads:engine`.
 
+If this PC cannot reach github.com, get the file
+`node_osrm-v26.10.0-8-win32-x64-Release.tar.gz` from the
+[OSRM v26.10.0 release](https://github.com/Project-OSRM/osrm-backend/releases/tag/v26.10.0) on another
+device, copy it to this PC, and point to it (it is checked against the same fingerprint):
+
+```powershell
+$env:RTM_ROAD_ENGINE_FILE = "D:\Downloads\node_osrm-v26.10.0-8-win32-x64-Release.tar.gz"
+npm run roads:engine
+```
+
 ```powershell
 npm run dist:win
 ```
