@@ -1,6 +1,11 @@
 // Fetches the OSRM road engine (Windows programs) into resources/road-engine/.
 //   npm run roads:engine
 // Fixed version, checked against known SHA-256 fingerprints before anything is unpacked.
+//
+// If this PC cannot reach github.com, download the programs file on another device
+// (or get it from a colleague) and point to it; it is checked the same way:
+//   $env:RTM_ROAD_ENGINE_FILE = "D:\path\to\node_osrm-v26.10.0-8-win32-x64-Release.tar.gz"
+//   npm run roads:engine
 // Runs only when you ask for it (or when building the installer), never during npm install.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -33,11 +38,17 @@ if (fs.existsSync(versionFile) && fs.readFileSync(versionFile, 'utf8').trim() ==
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rtm-road-engine-'))
-async function fetchAndUnpack({ url, sha256 }, name) {
-  console.log(`[road engine] Downloading ${url}`)
-  const res = await fetch(url)
-  if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`)
-  const data = Buffer.from(await res.arrayBuffer())
+async function fetchAndUnpack({ url, sha256, localFile }, name) {
+  let data
+  if (localFile) {
+    console.log(`[road engine] Using local file ${localFile}`)
+    data = fs.readFileSync(localFile)
+  } else {
+    console.log(`[road engine] Downloading ${url}`)
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`Download failed: HTTP ${res.status}`)
+    data = Buffer.from(await res.arrayBuffer())
+  }
   const actual = createHash('sha256').update(data).digest('hex')
   if (actual !== sha256) throw new Error(`The downloaded file is not the expected one (${actual}). Nothing was installed.`)
   const dir = path.join(tmp, name)
@@ -49,7 +60,8 @@ async function fetchAndUnpack({ url, sha256 }, name) {
 }
 
 try {
-  const programs = path.join(await fetchAndUnpack(PROGRAMS, 'programs'), 'binding_napi_v8')
+  const localPrograms = process.env.RTM_ROAD_ENGINE_FILE?.trim() || undefined
+  const programs = path.join(await fetchAndUnpack({ ...PROGRAMS, localFile: localPrograms }, 'programs'), 'binding_napi_v8')
   const pkg = path.join(await fetchAndUnpack(PACKAGE, 'package'), 'package')
   fs.rmSync(target, { recursive: true, force: true })
   fs.mkdirSync(target, { recursive: true })
