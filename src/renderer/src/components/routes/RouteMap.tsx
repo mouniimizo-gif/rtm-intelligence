@@ -29,7 +29,7 @@ export interface RouteMapProps {
 }
 
 const NO_BASEMAP_MAX_ZOOM = 19
-const ROUTE_COLOR = '#1757ac'
+const ROUTE_COLOR = '#0f766e'
 
 /** Escapes text for Leaflet tooltips (they insert HTML). */
 function esc(s: string): string {

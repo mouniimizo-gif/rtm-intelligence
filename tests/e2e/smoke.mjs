@@ -57,6 +57,14 @@ try {
   const backup = await page.evaluate(() => window.rtm.backup.create('e2e'))
   check(backup.ok && fs.existsSync(backup.data.fullPath), 'IPC backup.create wrote a backup file')
 
+  const fontsLoaded = await page.evaluate(async () => {
+    const loaded = await Promise.all([
+      document.fonts.load('400 14px Inter', 'Outlet'), document.fonts.load('700 24px "Space Grotesk"', 'Route'), document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'كشك')
+    ])
+    return loaded.map((f) => f.length)
+  })
+  check(fontsLoaded.every((n) => n > 0), `the packed fonts load without internet (${fontsLoaded.join(', ')})`)
+
   check(await page.isVisible('text=Demo data — for illustration only'), 'empty database shows the demo-data banner')
 
   await page.click('nav >> text=Auto Allocation')

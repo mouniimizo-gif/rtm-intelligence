@@ -69,7 +69,7 @@ export function ClusterMap(props: ClusterMapProps) {
       e.preventDefault()
       e.stopPropagation()
       start = map.mouseEventToLatLng(e)
-      rect = L.rectangle(L.latLngBounds(start, start), { color: '#1757ac', weight: 1.5, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map)
+      rect = L.rectangle(L.latLngBounds(start, start), { color: '#0f766e', weight: 1.5, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map)
     }
     const onMove = (e: MouseEvent) => {
       if (start && rect) rect.setBounds(L.latLngBounds(start, map.mouseEventToLatLng(e)))
@@ -206,7 +206,7 @@ export function ClusterMap(props: ClusterMapProps) {
       const border = !c.inScope ? LEFT_BORDER : c.clusterId === null ? UNCLUSTERED_BORDER : '#ffffff'
       const marker = L.circleMarker([c.lat, c.lng], {
         radius: selected ? 8 : 6,
-        color: selected ? '#0f1b2d' : border,
+        color: selected ? '#0b1f33' : border,
         weight: selected ? 3 : c.clusterId === null || !c.inScope ? 2 : 1.5,
         fillColor: fill,
         fillOpacity: 0.95,
