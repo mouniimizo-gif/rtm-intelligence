@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import type { RouteMapProps } from '../../src/renderer/src/components/routes/RouteMap'
 import type { RouteOverview, RoutePlanDetail, RoutePlanSummary } from '../../src/shared/types'
 import { DEFAULT_ROUTE_SETTINGS } from '../../src/shared/routeSchema'
-import { dayStops, loadLevel, parseLatLng, preferredPlan, workloadSpread } from '../../src/renderer/src/lib/routeLogic'
+import { dayStops, hoursMinutes, loadLevel, parseLatLng, preferredPlan, settingsSummary, workingDaysLabel, workloadSpread } from '../../src/renderer/src/lib/routeLogic'
 import { installMockApi } from './mockApi'
 
 // Leaflet needs a real browser; the map is covered by the end-to-end test.
@@ -78,7 +78,27 @@ describe('route logic helpers', () => {
     expect(preferredPlan(OVERVIEW([summary({ id: 1, status: 'archived' }), summary({ id: 2, status: 'draft' }), summary({ id: 3, status: 'active' })]).territories[0])?.id).toBe(3)
     expect(parseLatLng('٣٠٫٠٤, 31.2')).toEqual({ lat: 30.04, lng: 31.2 })
     expect(parseLatLng('nonsense')).toBeNull()
-    expect(loadLevel({ week: 1, weekday: 6, visits: 30, minutes: 0, straightKm: 0, roadKm: null, legsWithoutRoad: 0, overVisits: true, overMinutes: false }, 25)).toBe('over')
+  })
+
+  it('colours a day by visits or time, whichever is fuller', () => {
+    const limits = { maxVisitsPerDay: 25, dayMinutes: 420 }
+    const day = (visits: number, minutes: number, over = false) => ({ week: 1, weekday: 6, visits, minutes, straightKm: 0, roadKm: null, legsWithoutRoad: 0, overVisits: over, overMinutes: false })
+    expect(loadLevel(undefined, limits)).toBe('empty')
+    expect(loadLevel(day(30, 0, true), limits)).toBe('over')
+    expect(loadLevel(day(10, 100), limits)).toBe('low')
+    expect(loadLevel(day(15, 300), limits)).toBe('ok')
+    expect(loadLevel(day(23, 300), limits)).toBe('high')
+    expect(loadLevel(day(15, 400), limits)).toBe('high')
+  })
+
+  it('sums up the plan settings in short words', () => {
+    expect(workingDaysLabel([4, 6, 0, 1, 2, 3])).toBe('Sat to Thu')
+    expect(workingDaysLabel([6, 1, 3])).toBe('Sat, Mon, Wed')
+    expect([hoursMinutes(420), hoursMinutes(405), hoursMinutes(20)]).toEqual(['7h', '6h 45m', '20m'])
+    const strip = settingsSummary({ ...DEFAULT_ROUTE_SETTINGS, start: { lat: 30, lng: 31, label: 'Depot' }, keepClustersTogether: true })
+    expect(strip.map((x) => `${x.label}: ${x.value}`)).toEqual([
+      'Days: Sat to Thu', 'Start: Depot', 'Max: 25 visits, 7h at outlets', 'Frequency: A weekly · B every 2 weeks · C every 4 weeks', 'Clusters: kept on one day'
+    ])
   })
 })
 
@@ -131,6 +151,19 @@ describe('RoutePlanningPage', () => {
     fireEvent.click(within(route).getByText('Outlet 3'))
     fireEvent.change(await screen.findByLabelText(/Move to another day/), { target: { value: '6' } })
     await waitFor(() => expect(api.routes.moveCustomer).toHaveBeenCalledWith({ id: 5, customerId: 3, fromWeekday: 0, toWeekday: 6 }))
+  })
+
+  it('switches territory with the selector and says how many have no plan', async () => {
+    setup([summary()])
+    renderPage()
+    const select = await screen.findByLabelText('Territory and salesman')
+    expect(within(select).getByRole('option', { name: /T02 – North · No salesman · 0 outlets · No journey plan/ })).toBeInTheDocument()
+    expect(screen.getByText(/1 of 2 territories has no journey plan yet/)).toBeInTheDocument()
+    fireEvent.change(select, { target: { value: '2' } })
+    expect(await screen.findByText('No journey plan for T02 yet')).toBeInTheDocument()
+    // The page remembers the last territory: go back for the next tests.
+    fireEvent.change(select, { target: { value: '1' } })
+    expect(await screen.findByText('4-week calendar')).toBeInTheDocument()
   })
 
   it('activates a draft after confirmation', async () => {

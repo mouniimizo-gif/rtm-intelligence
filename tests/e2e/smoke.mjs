@@ -410,7 +410,7 @@ try {
   check(Boolean(fixed && !fixed.ok && fixed.error.code === 'CONFLICT'), 'the active journey plan cannot be regenerated')
   await page.locator('.route-grid-card').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-calendar.png') })
-  await page.locator('.route-day-layout').scrollIntoViewIfNeeded()
+  await page.locator('.route-map-card').scrollIntoViewIfNeeded()
   await page.screenshot({ path: path.join(root, 'test-results', 'route-planning-active.png') })
 
   // ---- Outlet Clusters (small groups of nearby outlets inside a territory) ----

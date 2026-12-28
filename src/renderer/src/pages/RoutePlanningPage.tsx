@@ -8,7 +8,7 @@ import { StatTile } from '../components/StatTile'
 import { RouteMap } from '../components/routes/RouteMap'
 import { RouteSettingsDialog } from '../components/routes/RouteSettingsDialog'
 import { formatNumber } from '../lib/format'
-import { dayGrid, dayName, dayShort, dayStops, frequencyLabel, loadLevel, preferredPlan, routePlanLabel, STATUS_TEXT, workloadSpread } from '../lib/routeLogic'
+import { dayGrid, dayName, dayShort, dayStops, frequencyLabel, hoursMinutes, LEVEL_LEGEND, loadLevel, preferredPlan, routePlanLabel, settingsSummary, STATUS_TEXT, workloadSpread } from '../lib/routeLogic'
 
 /** Territory and plan shown when the user returns to this page. */
 let lastSelection: { territoryId: number | null; planId: number | null } = { territoryId: null, planId: null }
@@ -229,81 +229,63 @@ export function RoutePlanningPage() {
   }
 
   const spread = detail ? workloadSpread(detail) : null
+  const territoriesWithoutPlan = overview?.territories.filter((t) => t.plans.length === 0).length ?? 0
   const s = detail?.summary
 
   return (
     <div className="page geo-page routes-page">
       {error && <div className="alert alert-error" role="alert"><AlertTriangle size={18} aria-hidden="true" /><span>Could not load journey plans: {error}</span></div>}
 
-      <div className="route-layout">
-        <aside className="card side-card route-territories" aria-label="Salesmen and territories">
-          <h2>Territories</h2>
-          {overview?.territoryPlan && <p className="muted small">From the active territory plan <strong>{overview.territoryPlan.name} v{overview.territoryPlan.version}</strong>.</p>}
-          <ul className="territory-list route-territory-list">
-            {(overview?.territories ?? []).map((t) => {
-              const p = preferredPlan(t)
-              return (
-                <li key={t.territoryId}>
-                  <button type="button" className={`territory-row${t.territoryId === territoryId ? ' selected' : ''}`} aria-pressed={t.territoryId === territoryId}
-                    onClick={() => setTerritoryId(t.territoryId)}>
-                    <span className="legend-swatch" style={{ background: t.color }} aria-hidden="true" />
-                    <span className="territory-row-main">
-                      <span><strong>{t.code}</strong> <span dir="auto">{t.name}</span></span>
-                      <span className="muted small" dir="auto">{t.ownerName ?? 'No salesman'} · {formatNumber(t.activeCustomers)} outlets</span>
-                    </span>
-                    {p ? <span className={`chip chip-plan-${p.status}`}>{STATUS_TEXT[p.status]}</span> : <span className="chip">None</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-          {overview && overview.territories.length === 0 && <p className="muted small">The active territory plan has no territories.</p>}
-          {(overview?.outdated.length ?? 0) > 0 && (
-            <>
-              <h3 className="side-subtitle"><Archive size={14} aria-hidden="true" /> From replaced territory plans</h3>
-              <ul className="territory-list">
-                {[...new Map(overview!.outdated.map((p) => [p.territoryId, p])).values()].map((p) => (
-                  <li key={p.territoryId}>
-                    <button type="button" className={`territory-row${p.territoryId === territoryId ? ' selected' : ''}`} onClick={() => setTerritoryId(p.territoryId)}>
-                      <span className="legend-swatch" style={{ background: p.territoryColor }} aria-hidden="true" />
-                      <span className="territory-row-main">
-                        <span><strong>{p.territoryCode}</strong> <span dir="auto">{p.territoryName}</span></span>
-                        <span className="muted small">{p.territoryPlanName} v{p.territoryPlanVersion}</span>
-                      </span>
-                      <span className={`chip chip-plan-${p.status}`}>{STATUS_TEXT[p.status]}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </aside>
-
         <div className="route-main">
-          {territoryId !== null && (
+          {territoryId !== null && overview && (
             <div className="toolbar">
+              <label className="sr-only" htmlFor="route-territory">Territory and salesman</label>
+              <select id="route-territory" className="select route-territory-select" value={territoryId} onChange={(e) => setTerritoryId(Number(e.target.value))}>
+                <optgroup label={overview.territoryPlan ? `${overview.territoryPlan.name} v${overview.territoryPlan.version} (active territory plan)` : 'Active territory plan'}>
+                  {overview.territories.map((t) => {
+                    const p = preferredPlan(t)
+                    return <option key={t.territoryId} value={t.territoryId}>{t.code} – {t.name} · {t.ownerName ?? 'No salesman'} · {formatNumber(t.activeCustomers)} outlets · {p ? STATUS_TEXT[p.status] : 'No journey plan'}</option>
+                  })}
+                </optgroup>
+                {overview.outdated.length > 0 && (
+                  <optgroup label="From replaced territory plans">
+                    {[...new Map(overview.outdated.map((p) => [p.territoryId, p])).values()].map((p) => (
+                      <option key={p.territoryId} value={p.territoryId}>{p.territoryCode} – {p.territoryName} · {p.territoryPlanName} v{p.territoryPlanVersion} · {STATUS_TEXT[p.status]}</option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
               {plansOfTerritory.length > 0 && (
                 <>
                   <label className="sr-only" htmlFor="route-select">Journey plan version</label>
-                  <select id="route-select" className="select plan-select" value={planId ?? ''} onChange={(e) => setPlanId(Number(e.target.value))}>
-                    {plansOfTerritory.map((p) => <option key={p.id} value={p.id}>{p.territoryCode} · {routePlanLabel(p)}</option>)}
+                  <select id="route-select" className="select" value={planId ?? ''} onChange={(e) => setPlanId(Number(e.target.value))}>
+                    {plansOfTerritory.map((p) => <option key={p.id} value={p.id}>{routePlanLabel(p)}</option>)}
                   </select>
                 </>
               )}
-              {plan && <span className={`chip chip-plan-${plan.status}`}>{STATUS_TEXT[plan.status]}</span>}
               <span className="toolbar-spacer" />
               {territoryRow && (
                 <button type="button" className="button" onClick={() => setDialog({ kind: 'create', territory: territoryRow })} disabled={busy}>
                   <Plus size={15} aria-hidden="true" /> New journey plan
                 </button>
               )}
-              {plan && <button type="button" className="button" onClick={() => setDialog({ kind: 'settings' })}><Settings2 size={15} aria-hidden="true" /> Settings</button>}
               {plan && isDraft && !outdated && <button type="button" className="button" onClick={() => setDialog({ kind: 'regenerate' })} disabled={busy}><RefreshCw size={15} aria-hidden="true" /> Regenerate</button>}
               {plan && !isDraft && <button type="button" className="button" onClick={() => void createVersion()} disabled={busy}><CopyPlus size={15} aria-hidden="true" /> New version</button>}
               {plan && <button type="button" className="button" onClick={() => void exportExcel()} disabled={busy}><FileSpreadsheet size={15} aria-hidden="true" /> Export to Excel</button>}
               {plan && isDraft && <button type="button" className="button button-danger" onClick={() => setDialog({ kind: 'delete' })} disabled={busy}><Trash2 size={15} aria-hidden="true" /> Delete draft</button>}
               {plan && isDraft && !outdated && <button type="button" className="button button-primary" onClick={() => setDialog({ kind: 'activate' })} disabled={busy || plan.visitCount === 0}><Rocket size={15} aria-hidden="true" /> Activate</button>}
             </div>
+          )}
+
+          {territoriesWithoutPlan > 0 && (
+            <p className="muted small route-missing">{formatNumber(territoriesWithoutPlan)} of {formatNumber(overview!.territories.length)} territories {territoriesWithoutPlan === 1 ? 'has' : 'have'} no journey plan yet, marked “No journey plan” in the territory list above.</p>
+          )}
+
+          {plan && detail && (
+            <section className="card route-strip" aria-label="Plan settings">
+              {settingsSummary(detail.settings).map((x) => <span key={x.label}><strong>{x.label}</strong> <span dir="auto">{x.value}</span></span>)}
+              <button type="button" className="button button-small" onClick={() => setDialog({ kind: 'settings' })}><Settings2 size={14} aria-hidden="true" /> Settings</button>
+            </section>
           )}
 
           {message && (
@@ -384,75 +366,82 @@ export function RoutePlanningPage() {
                 </div>
               )}
 
-              <div className="stat-grid route-stats">
-                <StatTile label="Outlets planned" value={formatNumber(s.plannedCustomers)} detail={`${formatNumber(s.eligibleCustomers)} in the territory${s.notVisited ? ` · ${formatNumber(s.notVisited)} not visited (frequency)` : ''}`} />
-                <StatTile label="Visits per 4 weeks" value={formatNumber(s.visitsPerCycle)} detail={`${s.workingDays} working days`} />
-                <StatTile label="Visits per day" value={String(s.avgVisitsPerDay)} detail={`Range ${s.minDayVisits}–${s.maxDayVisits}${spread !== null ? ` · spread ${spread}%` : ''} · limit ${detail.settings.maxVisitsPerDay}`} />
-                <StatTile label={s.totalRoadKm !== null ? 'Road km / 4 weeks' : 'Straight-line km / 4 weeks'} value={formatNumber(Math.round(s.totalRoadKm ?? s.totalStraightKm))} detail={s.daysOverLimit ? `${s.daysOverLimit} days over the limit` : 'No day over the limit'} />
-              </div>
-
-              <section className="card route-grid-card" aria-label="Journey plan calendar">
-                <div className="side-card-header">
-                  <h2>4-week calendar</h2>
-                  <span className="muted small"><Info size={13} aria-hidden="true" /> {detail.roads
+              <div className="route-studio">
+                <section className="card route-grid-card" aria-label="Journey plan calendar">
+                  <div className="side-card-header">
+                    <h2>4-week calendar</h2>
+                    <span className="muted small">Pick a day</span>
+                  </div>
+                  <div className="table-scroll">
+                    <table className="route-grid">
+                      <thead>
+                        <tr><th scope="col"><span className="sr-only">Week</span></th>{grid!.days.map((d) => <th key={d} scope="col">{dayShort(d)}</th>)}</tr>
+                      </thead>
+                      <tbody>
+                        {grid!.weeks.map((w) => (
+                          <tr key={w}>
+                            <th scope="row" aria-label={`Week ${w}`}>W{w}</th>
+                            {grid!.days.map((d) => {
+                              const c = grid!.cell(w, d)
+                              const level = loadLevel(c, detail.settings)
+                              const selected = day?.week === w && day.weekday === d
+                              const km = c?.roadKm ?? c?.straightKm ?? 0
+                              return (
+                                <td key={d}>
+                                  <button type="button" className={`route-cell level-${level}${selected ? ' selected' : ''}`} aria-pressed={selected}
+                                    aria-label={`Week ${w} ${dayName(d)}: ${c?.visits ?? 0} visits${level === 'over' ? ', over the limit' : level === 'high' ? ', near the limit' : ''}`}
+                                    title={`${c?.visits ?? 0} visits · ${c?.minutes ?? 0} min at outlets · ${km.toLocaleString('en-US')} km${c?.legsWithoutRoad ? ' (partly straight line)' : ''}`}
+                                    onClick={() => { setDay({ week: w, weekday: d }); setSelectedCustomerId(null); setFitSeq((n) => n + 1) }}>
+                                    <strong>{c?.visits ?? 0}</strong>
+                                    <span className="route-cell-detail">{(km >= 10 ? Math.round(km) : km).toLocaleString('en-US')} km{c?.legsWithoutRoad ? ' *' : ''}</span>
+                                  </button>
+                                </td>
+                              )
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul className="route-legend" aria-label="Day colours">
+                    {LEVEL_LEGEND.map((l) => <li key={l.level}><span className={`route-legend-swatch level-${l.level}`} aria-hidden="true" /> {l.label}</li>)}
+                  </ul>
+                  <p className="muted small">The large number is visits. {detail.roads
                     ? <>km are road distances by car, without traffic{detail.roads.dataDate ? ` (roads of ${detail.roads.dataDate.slice(0, 10)})` : ''}. © OpenStreetMap contributors.</>
-                    : <>km are straight-line distances, not road distances. Get road km in <Link to="/settings">Settings</Link> → Road distances.</>}</span>
-                </div>
-                <div className="table-scroll">
-                  <table className="route-grid">
-                    <thead>
-                      <tr><th scope="col">Week</th>{grid!.days.map((d) => <th key={d} scope="col">{dayShort(d)}</th>)}</tr>
-                    </thead>
-                    <tbody>
-                      {grid!.weeks.map((w) => (
-                        <tr key={w}>
-                          <th scope="row">Week {w}</th>
-                          {grid!.days.map((d) => {
-                            const c = grid!.cell(w, d)
-                            const level = loadLevel(c, detail.settings.maxVisitsPerDay)
-                            const selected = day?.week === w && day.weekday === d
-                            return (
-                              <td key={d}>
-                                <button type="button" className={`route-cell level-${level}${selected ? ' selected' : ''}`} aria-pressed={selected}
-                                  aria-label={`Week ${w} ${dayName(d)}: ${c?.visits ?? 0} visits`}
-                                  onClick={() => { setDay({ week: w, weekday: d }); setSelectedCustomerId(null); setFitSeq((n) => n + 1) }}>
-                                  <strong>{c?.visits ?? 0}</strong> <span>visits</span>
-                                  <span className="route-cell-detail">{c?.minutes ?? 0} min · {(c?.roadKm ?? c?.straightKm ?? 0).toLocaleString('en-US')} km{c?.legsWithoutRoad ? ' *' : ''}</span>
-                                </button>
-                              </td>
-                            )
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
+                    : <>km are straight-line distances, not road distances. Get road km in <Link to="/settings">Settings</Link> → Road distances.</>}</p>
+                </section>
 
-              <div className="geo-layout route-day-layout">
-                <div className={`map-wrap${appSettings && !appSettings.basemapEnabled ? ' map-no-basemap' : ''}`}>
-                  <RouteMap
-                    tiles={tiles}
-                    territory={detail.territory}
-                    customers={detail.customers}
-                    stops={stops.map((x) => ({ customer: x.customer, sequence: x.visit.sequence }))}
-                    start={detail.settings.start}
-                    returnToStart={detail.settings.returnToStart}
-                    selectedCustomerId={selectedCustomerId}
-                    fitSeq={fitSeq}
-                    onStopClick={setSelectedCustomerId}
-                    onTileStatus={setTileStatus}
-                  />
-                </div>
-                <aside className="geo-side" aria-label="Day route">
-                  <section className="card side-card">
-                    <h2>{day ? `Week ${day.week}, ${dayName(day.weekday)}` : 'Choose a day'}</h2>
-                    {dayStats && (
-                      <p className="muted small">
-                        {dayStats.visits} visits · {dayStats.minutes} min at outlets · {dayStats.roadKm !== null ? `${dayStats.roadKm.toLocaleString('en-US')} km by road` : `${dayStats.straightKm.toLocaleString('en-US')} km straight-line`}
-                        {(dayStats.overVisits || dayStats.overMinutes) && <span className="field-warning"> · over the limit</span>}
-                      </p>
-                    )}
+                <section className="card route-map-card" aria-label="Day map">
+                  <div className="side-card-header">
+                    <h2>{day ? `Week ${day.week} · ${dayName(day.weekday)}` : 'Choose a day'}</h2>
+                    {dayStats && <span className={`chip ${dayStats.roadKm !== null ? 'chip-active' : ''}`}>{dayStats.roadKm !== null ? 'Road km' : 'Straight-line km'}</span>}
+                  </div>
+                  <div className={`map-wrap${appSettings && !appSettings.basemapEnabled ? ' map-no-basemap' : ''}`}>
+                    <RouteMap
+                      tiles={tiles}
+                      territory={detail.territory}
+                      customers={detail.customers}
+                      stops={stops.map((x) => ({ customer: x.customer, sequence: x.visit.sequence }))}
+                      start={detail.settings.start}
+                      returnToStart={detail.settings.returnToStart}
+                      selectedCustomerId={selectedCustomerId}
+                      fitSeq={fitSeq}
+                      onStopClick={setSelectedCustomerId}
+                      onTileStatus={setTileStatus}
+                    />
+                  </div>
+                  <p className="muted small">The dashed line shows the visiting order, not the roads driven.</p>
+                  {dayStats && (
+                    <dl className="route-day-figures">
+                      <div className={dayStats.overVisits ? 'over' : ''}><dt>Visits</dt><dd>{dayStats.visits}</dd><dd className="route-figure-note">limit {detail.settings.maxVisitsPerDay}</dd></div>
+                      <div className={dayStats.overMinutes ? 'over' : ''}><dt>Time at outlets</dt><dd>{hoursMinutes(dayStats.minutes)}</dd><dd className="route-figure-note">limit {hoursMinutes(detail.settings.dayMinutes)}, travel not included</dd></div>
+                      <div><dt>{dayStats.roadKm !== null ? 'Road km' : 'Straight-line km'}</dt><dd>{(dayStats.roadKm ?? dayStats.straightKm).toLocaleString('en-US')}</dd><dd className="route-figure-note">{dayStats.legsWithoutRoad ? 'partly straight line *' : detail.settings.start ? 'from the start point' : 'from the first outlet'}</dd></div>
+                    </dl>
+                  )}
+                </section>
+
+                <aside className="card side-card route-stops-card" aria-label="Day route">
+                    <h2>Stops in order</h2>
                     {selectedStop && (
                       <div className="route-stop-detail" aria-label="Selected outlet">
                         <div className="side-card-header">
@@ -487,20 +476,26 @@ export function RoutePlanningPage() {
                             <span className="route-seq">{x.visit.sequence}</span>
                             <span className="territory-row-main">
                               <span dir="auto">{x.customer.name}</span>
-                              <span className="muted small">{x.customer.code}{x.customer.clusterCode ? ` · ${x.customer.clusterCode}` : ''} · {x.customer.classification ?? '—'} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}{x.visit.km !== undefined ? ` · ${x.visit.km.toLocaleString('en-US')} km${x.visit.kmByRoad ? '' : ' straight line'}` : ''}</span>
+                              <span className="muted small">{x.customer.code}{x.customer.clusterCode ? ` · ${x.customer.clusterCode}` : ''} · {frequencyLabel(x.customer.frequency)}{x.visit.manual ? ' · moved' : ''}{x.visit.km !== undefined ? ` · ${x.visit.km.toLocaleString('en-US')} km${x.visit.kmByRoad ? '' : ' straight line'}` : ''}</span>
                             </span>
+                            {x.customer.classification && <span className={`chip chip-${x.customer.classification}`} title={`Class ${x.customer.classification}`}>{x.customer.classification}</span>}
                           </button>
                         </li>
                       ))}
                     </ol>
-                  </section>
                 </aside>
+              </div>
+
+              <div className="stat-grid route-stats">
+                <StatTile label="Outlets planned" value={formatNumber(s.plannedCustomers)} detail={`${formatNumber(s.eligibleCustomers)} in the territory${s.notVisited ? ` · ${formatNumber(s.notVisited)} not visited (frequency)` : ''}`} />
+                <StatTile label="Visits per 4 weeks" value={formatNumber(s.visitsPerCycle)} detail={`${s.workingDays} working days`} />
+                <StatTile label="Visits per day" value={String(s.avgVisitsPerDay)} detail={`Range ${s.minDayVisits}–${s.maxDayVisits}${spread !== null ? ` · spread ${spread}%` : ''} · limit ${detail.settings.maxVisitsPerDay}`} />
+                <StatTile label={s.totalRoadKm !== null ? 'Road km / 4 weeks' : 'Straight-line km / 4 weeks'} value={formatNumber(Math.round(s.totalRoadKm ?? s.totalStraightKm))} detail={s.daysOverLimit ? `${s.daysOverLimit} ${s.daysOverLimit === 1 ? 'day' : 'days'} over the limit` : 'No day over the limit'} />
               </div>
             </>
           )}
           {planId !== null && !detail && !error && <p className="muted">Loading the journey plan…</p>}
         </div>
-      </div>
 
       {dialog?.kind === 'create' && (
         <CreateDialog territory={dialog.territory} onClose={() => setDialog(null)} onSubmit={(settings) => createPlan(dialog.territory, settings)} />
