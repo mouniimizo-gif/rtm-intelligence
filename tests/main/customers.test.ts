@@ -106,7 +106,10 @@ describe('customers repository', () => {
     expect(page2.rows.map((r) => r.customerCode)).toEqual(['c'])
   })
 
-  it('lists, searches and counts 12,000 customers quickly', () => {
+  // The 5 s default timeout also covers inserting the 12,000 seed rows, which can take
+  // longer on slower PCs when all test files run in parallel. Speed of the queries
+  // themselves is still enforced by the 1.5 s assertion below.
+  it('lists, searches and counts 12,000 customers quickly', { timeout: 30_000 }, () => {
     const db = freshDb()
     const kiosk = typeId(db)
     db.transaction(() => {
